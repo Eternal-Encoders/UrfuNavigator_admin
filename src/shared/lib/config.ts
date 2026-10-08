@@ -1,0 +1,24 @@
+interface RuntimeConfig {
+  apiBase: string
+  adminApiPath: string
+}
+
+const envApiBase: string | undefined = import.meta.env.API_BASE
+const envAdminApiPath: string | undefined = import.meta.env.DEFAULT_API_PATH
+
+const runtimeConfig: RuntimeConfig = {
+  apiBase: envApiBase ?? 'http://127.0.0.1:5000',
+  adminApiPath: envAdminApiPath ?? 'admin_api',
+}
+
+export function getAdminApiUrl(path = ''): string {
+  const base = `${runtimeConfig.apiBase}/${runtimeConfig.adminApiPath}`
+  return path ? `${base}/${path.replace(/^\//, '')}` : base
+}
+
+/** Public auth route. Admin data uses `getAdminApiUrl`. */
+export function getLoginApiUrl(): string {
+  return `${runtimeConfig.apiBase}/api/login`
+}
+
+export default runtimeConfig
