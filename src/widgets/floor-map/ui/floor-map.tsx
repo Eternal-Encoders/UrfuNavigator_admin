@@ -1,6 +1,6 @@
 import { FloorPlan } from '@eternal-encoders/konva-floor-plan'
 
-import type { FloorPlanEdit, FloorPlanSelection, IColorSchema } from '@/shared/api'
+import type { FloorPlanEdit, FloorPlanSelection, IColorSchema, IShape } from '@/shared/api'
 
 import {
   isHiddenFloorObject,
@@ -9,7 +9,7 @@ import {
   type HiddenFloorObject,
 } from '../lib/apply-edit'
 import { useViewport } from '../model/use-viewport'
-import { ShapeHandles, type EditableShape } from './shape-handles'
+import { ShapeHandles, type HandleTarget } from './shape-handles'
 
 interface FloorMapProps {
   draft: FloorEditorDraft
@@ -18,13 +18,14 @@ interface FloorMapProps {
   schemes: IColorSchema[]
   onSelect: (selection: FloorPlanSelection | null) => void
   onGeometryChange: (edit: FloorPlanEdit) => void
+  onChildrenChange: (id: string, children: IShape[]) => void
 }
 
-function selectedEditableShape(
+function selectedHandleTarget(
   draft: FloorEditorDraft,
   selection: FloorPlanSelection | null,
   hidden: HiddenFloorObject[],
-): EditableShape | null {
+): HandleTarget | null {
   if (!selection || selection.kind === 'graph') {
     return null
   }
@@ -33,20 +34,21 @@ function selectedEditableShape(
     return null
   }
 
-  const object =
-    selection.kind === 'room'
-      ? draft.rooms.find((room) => room.id === selection.id)
-      : draft.services.find((service) => service.id === selection.id)
+  if (selection.kind === 'room') {
+    const room = draft.rooms.find((item) => item.id === selection.id)
+    if (!room) {
+      return null
+    }
 
-  if (!object) {
+    return { kind: 'room', id: room.id, shape: room.shape, children: room.children }
+  }
+
+  const service = draft.services.find((item) => item.id === selection.id)
+  if (!service) {
     return null
   }
 
-  if (object.shape.type !== 'rectangle' && object.shape.type !== 'poly') {
-    return null
-  }
-
-  return { kind: selection.kind, id: object.id, shape: object.shape }
+  return { kind: 'service', id: service.id, shape: service.shape, children: [] }
 }
 
 export function FloorMap({
@@ -56,6 +58,7 @@ export function FloorMap({
   schemes,
   onSelect,
   onGeometryChange,
+  onChildrenChange,
 }: FloorMapProps) {
   const { containerRef, viewport } = useViewport()
   const rooms = draft.rooms.filter(
@@ -67,7 +70,7 @@ export function FloorMap({
   const graph = draft.graph.filter(
     (point) => !isHiddenFloorObject(hidden, 'graph', point.id),
   )
-  const editableShape = selectedEditableShape(draft, selection, hidden)
+  const handleTarget = selectedHandleTarget(draft, selection, hidden)
 
   return (
     <div ref={containerRef} className="absolute inset-0 bg-background">
@@ -95,7 +98,11 @@ export function FloorMap({
             onGeometryChange,
           }}
         >
-          <ShapeHandles target={editableShape} onGeometryChange={onGeometryChange} />
+          <ShapeHandles
+            target={handleTarget}
+            onGeometryChange={onGeometryChange}
+            onChildrenChange={onChildrenChange}
+          />
         </FloorPlan>
       )}
     </div>

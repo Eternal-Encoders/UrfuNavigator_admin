@@ -98,6 +98,7 @@ export function FloorPage() {
           schemes={schemes}
           onSelect={editor.setSelection}
           onGeometryChange={editor.applyEdit}
+          onChildrenChange={(id, children) => editor.updateRoom(id, { children })}
         />
         <FloorOverlay
           buildingId={buildingId}

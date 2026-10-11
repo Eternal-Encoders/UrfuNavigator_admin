@@ -1,8 +1,16 @@
-import type { KonvaEventObject } from 'konva/lib/Node'
+import type { KonvaEventObject, Node } from 'konva/lib/Node'
 import { Circle, Group } from 'react-konva'
 
-import type { FloorPlanEdit, IPolyShape, IRectangleShape } from '@/shared/api'
+import type { FloorPlanEdit, IPolyShape, IRectangleShape, IShape } from '@/shared/api'
 
+import {
+  clampDoorCenter,
+  collectDoorHandles,
+  doorCenter,
+  offsetFromCenter,
+  replaceShapeAtPath,
+  type DoorHandleTarget,
+} from '../lib/door-placement'
 import {
   movePolyVertex,
   resizeRectangle,
@@ -21,15 +29,17 @@ const rectangleHandles: RectangleHandle[] = [
   'w',
 ]
 
-interface EditableShape {
+interface HandleTarget {
   kind: 'room' | 'service'
   id: string
-  shape: IRectangleShape | IPolyShape
+  shape: IShape
+  children: IShape[]
 }
 
 interface ShapeHandlesProps {
-  target: EditableShape | null
+  target: HandleTarget | null
   onGeometryChange: (edit: FloorPlanEdit) => void
+  onChildrenChange: (id: string, children: IShape[]) => void
 }
 
 function stopStageDrag(event: KonvaEventObject<MouseEvent | TouchEvent>) {
@@ -66,10 +76,12 @@ function HandleCircle({
   x,
   y,
   onDragEnd,
+  dragBoundFunc,
 }: {
   x: number
   y: number
   onDragEnd: (event: KonvaEventObject<DragEvent>) => void
+  dragBoundFunc?: (this: Node, pos: { x: number; y: number }) => { x: number; y: number }
 }) {
   return (
     <Circle
@@ -80,6 +92,7 @@ function HandleCircle({
       stroke="#2F6FED"
       strokeWidth={3}
       draggable
+      dragBoundFunc={dragBoundFunc}
       onMouseDown={stopStageDrag}
       onTouchStart={stopStageDrag}
       onDragEnd={onDragEnd}
@@ -87,16 +100,83 @@ function HandleCircle({
   )
 }
 
-export function ShapeHandles({ target, onGeometryChange }: ShapeHandlesProps) {
+function DoorHandle({
+  doorTarget,
+  onDragEnd,
+}: {
+  doorTarget: DoorHandleTarget
+  onDragEnd: (x: number, y: number) => void
+}) {
+  const position = doorCenter(doorTarget.door, doorTarget.parentShape)
+  if (!position) {
+    return null
+  }
+
+  return (
+    <HandleCircle
+      x={position.x}
+      y={position.y}
+      dragBoundFunc={function (pos) {
+        const parent = this.getParent()
+        if (!parent) {
+          return pos
+        }
+
+        const local = parent.getAbsoluteTransform().copy().invert().point(pos)
+        const clamped = clampDoorCenter(
+          doorTarget.door,
+          doorTarget.parentShape,
+          local.x,
+          local.y,
+        )
+        return parent.getAbsoluteTransform().point(clamped)
+      }}
+      onDragEnd={(event) => onDragEnd(event.target.x(), event.target.y())}
+    />
+  )
+}
+
+export function ShapeHandles({
+  target,
+  onGeometryChange,
+  onChildrenChange,
+}: ShapeHandlesProps) {
   if (!target) {
     return null
   }
 
-  if (target.shape.type === 'rectangle') {
-    const shape = target.shape
-    return (
-      <Group>
-        {rectangleHandles.map((handle) => {
+  const current = target
+  const doors = collectDoorHandles(current.shape, current.children)
+
+  function applyDoor(doorTarget: DoorHandleTarget, x: number, y: number) {
+    const nextDoor = offsetFromCenter(doorTarget.door, doorTarget.parentShape, x, y)
+    if (doorTarget.location === 'children') {
+      onChildrenChange(
+        current.id,
+        replaceShapeAtPath(current.children, doorTarget.path, nextDoor),
+      )
+      return
+    }
+
+    if (current.shape.type !== 'container') {
+      return
+    }
+
+    onGeometryChange({
+      kind: current.kind,
+      id: current.id,
+      shape: {
+        ...current.shape,
+        children: replaceShapeAtPath(current.shape.children, doorTarget.path, nextDoor),
+      },
+    })
+  }
+
+  return (
+    <Group>
+      {target.shape.type === 'rectangle' &&
+        rectangleHandles.map((handle) => {
+          const shape = target.shape as IRectangleShape
           const position = rectangleHandlePosition(shape, handle)
           return (
             <HandleCircle
@@ -107,40 +187,39 @@ export function ShapeHandles({ target, onGeometryChange }: ShapeHandlesProps) {
                 onGeometryChange({
                   kind: target.kind,
                   id: target.id,
-                  shape: resizeRectangle(
-                    shape,
-                    handle,
-                    event.target.x(),
-                    event.target.y(),
-                  ),
+                  shape: resizeRectangle(shape, handle, event.target.x(), event.target.y()),
                 })
               }}
             />
           )
         })}
-      </Group>
-    )
-  }
-
-  const shape = target.shape
-  return (
-    <Group>
-      {shape.points.map((point, index) => (
-        <HandleCircle
-          key={index}
-          x={shape.x + point.x}
-          y={shape.y + point.y}
-          onDragEnd={(event) => {
-            onGeometryChange({
-              kind: target.kind,
-              id: target.id,
-              shape: movePolyVertex(shape, index, event.target.x(), event.target.y()),
-            })
-          }}
+      {target.shape.type === 'poly' &&
+        (target.shape as IPolyShape).points.map((point, index) => {
+          const shape = target.shape as IPolyShape
+          return (
+            <HandleCircle
+              key={index}
+              x={shape.x + point.x}
+              y={shape.y + point.y}
+              onDragEnd={(event) => {
+                onGeometryChange({
+                  kind: target.kind,
+                  id: target.id,
+                  shape: movePolyVertex(shape, index, event.target.x(), event.target.y()),
+                })
+              }}
+            />
+          )
+        })}
+      {doors.map((doorTarget) => (
+        <DoorHandle
+          key={`${doorTarget.location}-${doorTarget.path.join('-')}`}
+          doorTarget={doorTarget}
+          onDragEnd={(x, y) => applyDoor(doorTarget, x, y)}
         />
       ))}
     </Group>
   )
 }
 
-export type { EditableShape }
+export type { HandleTarget }
