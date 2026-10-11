@@ -29,7 +29,7 @@ The image is a static Vite build served by nginx. Vite inlines `import.meta.env`
 
 Optional container variables: `API_BASE`, `DEFAULT_API_PATH`, `ARGON2_ITERATIONS`, `ARGON2_MEMORY_KIB`, `ARGON2_PARALLELISM`, `ARGON2_HASH_LENGTH`, `ARGON2_SALT_LENGTH`. An empty or omitted value keeps the default.
 
-Local build needs a GitHub token that can read `@eternal-encoders` packages (`NODE_AUTH_TOKEN`). Publish on a `v*` tag uses the same secret in `.github/workflows/publish.yml`.
+Local build needs a GitHub token that can read `@eternal-encoders` packages (`NODE_AUTH_TOKEN`). Publish on a `v*` tag passes that token as the repository secret `PACKAGER` in `.github/workflows/publish.yml`. For the private package `@eternal-encoders/konva-floor-plan`, the token needs `read:packages` and, on a classic personal access token, `repo`. `docker/install-deps.sh` writes the token into `.npmrc` only for `pnpm install`, then restores the placeholder file.
 
 ```powershell
 $env:PACKAGER = $env:NODE_AUTH_TOKEN

@@ -34,4 +34,4 @@ jobs:
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           secrets: |
-            NODE_AUTH_TOKEN=${{ secrets.PACKAGER }}
+            "NODE_AUTH_TOKEN=${{ secrets.PACKAGER }}"

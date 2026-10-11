@@ -1,4 +1,4 @@
-FROM node:24-alpine as build-stage
+FROM node:24-alpine AS build-stage
 
 ENV PNPM_HOME="/pnpm"
 ENV PATH="$PNPM_HOME:$PATH"
@@ -9,11 +9,11 @@ WORKDIR /app
 COPY ./package.json ./package.json
 COPY ./pnpm-lock.yaml ./pnpm-lock.yaml
 COPY ./.npmrc ./.npmrc
+COPY ./docker/install-deps.sh ./docker/install-deps.sh
 
 RUN --mount=type=cache,id=pnpm,target=/pnpm/store \
     --mount=type=secret,id=NODE_AUTH_TOKEN \
-    NODE_AUTH_TOKEN="$(cat /run/secrets/NODE_AUTH_TOKEN)" \
-    pnpm install --frozen-lockfile
+    sh ./docker/install-deps.sh
 
 COPY ./public ./public
 COPY ./src ./src
