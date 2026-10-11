@@ -18,6 +18,10 @@ interface FloorLayerListProps {
   floor: Floor
   onSelect: (selection: FloorPlanSelection | null) => void
   onToggleHidden: (kind: HiddenFloorObject['kind'], id: string) => void
+  canSave: boolean
+  isSaving: boolean
+  saveError: string | null
+  onSave: () => void
 }
 
 const groups = [
@@ -34,6 +38,10 @@ export function FloorLayerList({
   floor,
   onSelect,
   onToggleHidden,
+  canSave,
+  isSaving,
+  saveError,
+  onSave,
 }: FloorLayerListProps) {
   const navigate = useNavigate()
   const objects = {
@@ -59,10 +67,11 @@ export function FloorLayerList({
             <h2 className="truncate text-base font-semibold">{floor.displayableName}</h2>
             <p className="truncate font-mono text-xs text-muted-foreground">{floor.id}</p>
           </div>
-          <Button size="sm" disabled>
-            Save
+          <Button size="sm" disabled={!canSave || isSaving} onClick={onSave}>
+            {isSaving ? 'Saving…' : 'Save'}
           </Button>
         </div>
+        {saveError && <p className="text-sm text-destructive">{saveError}</p>}
       </div>
 
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">

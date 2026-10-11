@@ -1,4 +1,7 @@
 export {
+  useDeleteFloorGraphPointMutation,
+  useDeleteFloorRoomMutation,
+  useDeleteFloorServiceMutation,
   useGetFloorQuery,
   useGetFloorsByIdsQuery,
   useListFloorsQuery,

@@ -17,7 +17,21 @@ export const graphPointApi = apiSlice.injectEndpoints({
           ? result.map(({ id }) => ({ type: 'GraphPoint' as const, id }))
           : [],
     }),
+    updateGraphPoint: builder.mutation<GraphPoint, GraphPoint>({
+      query: (point) => ({
+        url: `graph-points/${point.id}`,
+        method: 'PUT',
+        body: point,
+      }),
+      invalidatesTags: (_result, _error, point) => [
+        { type: 'GraphPoint', id: point.id },
+      ],
+    }),
   }),
 })
 
-export const { useGetGraphPointQuery, useGetGraphPointsByIdsQuery } = graphPointApi
+export const {
+  useGetGraphPointQuery,
+  useGetGraphPointsByIdsQuery,
+  useUpdateGraphPointMutation,
+} = graphPointApi

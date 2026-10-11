@@ -8,6 +8,7 @@ import {
 } from '@/widgets/floor-map'
 
 import { useFloorPageData } from '../model/use-floor-page-data'
+import { floorDraftsEqual, useSaveFloorDraft } from '../model/use-save-floor-draft'
 import { FloorOverlay } from './floor-overlay'
 
 export function FloorPage() {
@@ -32,7 +33,17 @@ export function FloorPage() {
     graph: graphPoints,
     ready: !isContentPending && Boolean(floor),
   })
+  const { save, isSaving, error: saveError } = useSaveFloorDraft(floor?.id ?? '')
   const selectedObject = resolveSelectedObject(editor.draft, editor.selection)
+  const canSave = !floorDraftsEqual(editor.baseline, editor.draft)
+
+  async function handleSave() {
+    const saved = editor.draft
+    const ok = await save(editor.baseline, saved)
+    if (ok) {
+      editor.acceptBaseline(saved)
+    }
+  }
 
   if (isContentPending) {
     return (
@@ -114,6 +125,12 @@ export function FloorPage() {
           onPatchService={editor.updateService}
           onPatchGraphPoint={editor.updateGraphPoint}
           onDelete={editor.deleteObject}
+          canSave={canSave}
+          isSaving={isSaving}
+          saveError={saveError}
+          onSave={() => {
+            void handleSave()
+          }}
         />
       </div>
     </div>

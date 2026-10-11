@@ -14,7 +14,15 @@ export const roomApi = apiSlice.injectEndpoints({
       providesTags: (result) =>
         result ? result.map(({ id }) => ({ type: 'Room' as const, id })) : [],
     }),
+    updateRoom: builder.mutation<Room, Room>({
+      query: (room) => ({
+        url: `rooms/${room.id}`,
+        method: 'PUT',
+        body: room,
+      }),
+      invalidatesTags: (_result, _error, room) => [{ type: 'Room', id: room.id }],
+    }),
   }),
 })
 
-export const { useGetRoomQuery, useGetRoomsByIdsQuery } = roomApi
+export const { useGetRoomQuery, useGetRoomsByIdsQuery, useUpdateRoomMutation } = roomApi

@@ -16,7 +16,21 @@ export const serviceApi = apiSlice.injectEndpoints({
           ? result.map(({ id }) => ({ type: 'Service' as const, id }))
           : [],
     }),
+    updateService: builder.mutation<Service, Service>({
+      query: (service) => ({
+        url: `services/${service.id}`,
+        method: 'PUT',
+        body: service,
+      }),
+      invalidatesTags: (_result, _error, service) => [
+        { type: 'Service', id: service.id },
+      ],
+    }),
   }),
 })
 
-export const { useGetServiceQuery, useGetServicesByIdsQuery } = serviceApi
+export const {
+  useGetServiceQuery,
+  useGetServicesByIdsQuery,
+  useUpdateServiceMutation,
+} = serviceApi

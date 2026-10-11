@@ -26,6 +26,10 @@ interface FloorOverlayProps {
   onPatchService: (id: string, patch: ServiceDraftPatch) => void
   onPatchGraphPoint: (id: string, patch: GraphDraftPatch) => void
   onDelete: (kind: SelectedFloorObject['kind'], id: string) => void
+  canSave: boolean
+  isSaving: boolean
+  saveError: string | null
+  onSave: () => void
 }
 
 export function FloorOverlay({
@@ -42,6 +46,10 @@ export function FloorOverlay({
   onPatchService,
   onPatchGraphPoint,
   onDelete,
+  canSave,
+  isSaving,
+  saveError,
+  onSave,
 }: FloorOverlayProps) {
   return (
     <div className="pointer-events-none absolute inset-0 z-10">
@@ -53,6 +61,10 @@ export function FloorOverlay({
         floor={floor}
         onSelect={onSelect}
         onToggleHidden={onToggleHidden}
+        canSave={canSave}
+        isSaving={isSaving}
+        saveError={saveError}
+        onSave={onSave}
       />
 
       {selectedObject && (

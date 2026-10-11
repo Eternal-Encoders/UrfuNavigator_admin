@@ -43,12 +43,15 @@ export function useFloorEditor(source: FloorEditorSource) {
   const [selection, setSelection] = useState<FloorPlanSelection | null>(null)
   const [hidden, setHidden] = useState<HiddenFloorObject[]>([])
   const [draft, setDraft] = useState<FloorEditorDraft>(() => draftFromSource(source))
+  const [baseline, setBaseline] = useState<FloorEditorDraft>(() => draftFromSource(source))
 
   if (source.ready && source.floorId && source.floorId !== trackedFloorId) {
+    const next = draftFromSource(source)
     setTrackedFloorId(source.floorId)
     setSelection(null)
     setHidden([])
-    setDraft(draftFromSource(source))
+    setDraft(next)
+    setBaseline(next)
   }
 
   function applyEdit(edit: FloorPlanEdit) {
@@ -77,6 +80,10 @@ export function useFloorEditor(source: FloorEditorSource) {
     )
   }
 
+  function acceptBaseline(saved: FloorEditorDraft) {
+    setBaseline(saved)
+  }
+
   function toggleHidden(kind: HiddenFloorObject['kind'], id: string) {
     setHidden((current) => {
       const hiddenNow = current.some((item) => item.kind === kind && item.id === id)
@@ -90,6 +97,8 @@ export function useFloorEditor(source: FloorEditorSource) {
 
   return {
     draft,
+    baseline,
+    acceptBaseline,
     selection,
     setSelection,
     hidden,
