@@ -1,4 +1,5 @@
 export { default as runtimeConfig, getAdminApiUrl, getLoginApiUrl } from './config'
+export { readRuntimeValue } from './runtime-env'
 export { designTokens } from './design-tokens'
 export {
   formatCoordinates,

@@ -22,3 +22,17 @@ Floor drawing uses `@eternal-encoders/konva-floor-plan` (`FloorPlan` with `edito
 - Default base is `http://127.0.0.1:5000`. Override with `API_BASE` and `DEFAULT_API_PATH`.
 
 Admin floor storage returns id arrays. The floor page loads rooms, services, graph points, and color schemas with `GET /admin_api/{resource}/{id}`.
+
+## Docker image
+
+The image is a static Vite build served by nginx. Vite inlines `import.meta.env` at build time, so container env is applied at start by `docker/env.sh`, which writes `/usr/share/nginx/html/config.js`. The app reads `window.__APP_CONFIG__` first, then `import.meta.env` (local `pnpm dev` and `.env`), then the defaults above. `config.js` is not cached. Hashed bundles stay immutable.
+
+Optional container variables: `API_BASE`, `DEFAULT_API_PATH`, `ARGON2_ITERATIONS`, `ARGON2_MEMORY_KIB`, `ARGON2_PARALLELISM`, `ARGON2_HASH_LENGTH`, `ARGON2_SALT_LENGTH`. An empty or omitted value keeps the default.
+
+Local build needs a GitHub token that can read `@eternal-encoders` packages (`NODE_AUTH_TOKEN`). Publish on a `v*` tag uses the same secret in `.github/workflows/publish.yml`.
+
+```powershell
+$env:PACKAGER = $env:NODE_AUTH_TOKEN
+docker build --secret id=NODE_AUTH_TOKEN,env=PACKAGER .
+docker run --rm -p 8080:80 -e API_BASE=http://127.0.0.1:5000 <image>
+```

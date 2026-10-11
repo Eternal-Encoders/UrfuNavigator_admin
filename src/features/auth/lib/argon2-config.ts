@@ -1,3 +1,5 @@
+import { readRuntimeValue } from '@/shared/lib'
+
 export interface Argon2Config {
   /** Go: timeCost */
   iterations: number
@@ -11,11 +13,27 @@ export interface Argon2Config {
   saltLength: number
 }
 
-const envArgon2Iterations: string | undefined = import.meta.env.ARGON2_ITERATIONS
-const envArgon2MemoryKiB: string | undefined = import.meta.env.ARGON2_MEMORY_KIB
-const envArgon2Parallelism: string | undefined = import.meta.env.ARGON2_PARALLELISM
-const envArgon2HashLength: string | undefined = import.meta.env.ARGON2_HASH_LENGTH
-const envArgon2SaltLength: string | undefined = import.meta.env.ARGON2_SALT_LENGTH
+const appConfig = window.__APP_CONFIG__
+const envArgon2Iterations = readRuntimeValue(
+  appConfig?.ARGON2_ITERATIONS,
+  import.meta.env.ARGON2_ITERATIONS,
+)
+const envArgon2MemoryKiB = readRuntimeValue(
+  appConfig?.ARGON2_MEMORY_KIB,
+  import.meta.env.ARGON2_MEMORY_KIB,
+)
+const envArgon2Parallelism = readRuntimeValue(
+  appConfig?.ARGON2_PARALLELISM,
+  import.meta.env.ARGON2_PARALLELISM,
+)
+const envArgon2HashLength = readRuntimeValue(
+  appConfig?.ARGON2_HASH_LENGTH,
+  import.meta.env.ARGON2_HASH_LENGTH,
+)
+const envArgon2SaltLength = readRuntimeValue(
+  appConfig?.ARGON2_SALT_LENGTH,
+  import.meta.env.ARGON2_SALT_LENGTH,
+)
 
 function readNumber(value: string | undefined, fallback: number): number {
   if (!value) {

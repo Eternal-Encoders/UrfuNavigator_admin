@@ -10,6 +10,20 @@ interface ImportMetaEnv {
   readonly ARGON2_SALT_LENGTH?: string
 }
 
+interface AppRuntimeConfig {
+  API_BASE?: string
+  DEFAULT_API_PATH?: string
+  ARGON2_ITERATIONS?: string
+  ARGON2_MEMORY_KIB?: string
+  ARGON2_PARALLELISM?: string
+  ARGON2_HASH_LENGTH?: string
+  ARGON2_SALT_LENGTH?: string
+}
+
+interface Window {
+  __APP_CONFIG__?: AppRuntimeConfig
+}
+
 interface ImportMeta {
   readonly env: ImportMetaEnv
 }
