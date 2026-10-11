@@ -13,6 +13,6 @@ Composed on top of those primitives, not edited inside them: `InputGroup`, `Data
 ## Widgets
 
 - `AdminLayout` — sidebar, page title, sign out.
-- `FloorMap` — `@eternal-encoders/konva-floor-plan` editor. Props are floor size, rooms, services, graph points, and color schemes. Click selects a room, service, or graph point. Drag and arrow keys update the local draft (`onGeometryChange`). Empty floor clears the selection. Graph links are drawn when `showGraph` is set; the package does not edit links.
+- `FloorMap` — `@eternal-encoders/konva-floor-plan` editor. It draws the current draft, omitting objects hidden in the editor. Click selects a room, service, or graph point. Drag and arrow keys update that draft (`onGeometryChange`). A selected rectangle shows eight resize handles, and a selected polygon shows a handle on each vertex. Releasing a handle writes the new shape into the draft. Empty floor clears the selection. Graph links are drawn when `showGraph` is set; the package does not edit links.
 
-Saving a draft back through `PUT /admin_api/rooms/{id}`, `services`, and `graph-points` is not wired yet. Names, types, and colors stay on the loaded documents.
+`useFloorEditor` owns the draft. The floor page patches names, types, colors, shapes, door children, and graph fields in that state, and can delete an object from it. Hiding an object only removes it from the canvas for this session. Save is shown on the layer list and does not call the API. `PUT /admin_api/rooms/{id}`, `services`, and `graph-points` are not wired yet.

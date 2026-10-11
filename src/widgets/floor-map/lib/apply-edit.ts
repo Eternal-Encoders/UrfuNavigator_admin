@@ -1,7 +1,13 @@
 import type { GraphPoint } from '@/entities/graph-point'
 import type { Room } from '@/entities/room'
 import type { Service } from '@/entities/service'
-import type { FloorPlanEdit, IRoom, IShape } from '@/shared/api'
+import type {
+  FloorPlanEdit,
+  FloorPlanSelection,
+  GraphPointType,
+  IRoom,
+  IShape,
+} from '@/shared/api'
 
 export interface FloorEditorDraft {
   width: number
@@ -37,6 +43,112 @@ export function applyFloorEdit(
     graph: draft.graph.map((point) =>
       point.id === edit.id ? { ...point, x: edit.x, y: edit.y } : point,
     ),
+  }
+}
+
+export interface HiddenFloorObject {
+  kind: FloorPlanSelection['kind']
+  id: string
+}
+
+export interface RoomDraftPatch {
+  displayableName?: string
+  pointId?: string | null
+  type?: GraphPointType | null
+  colorSchema?: string | null
+  isBorder?: boolean
+  isFill?: boolean
+  shape?: IShape
+  children?: IShape[]
+}
+
+export interface ServiceDraftPatch {
+  displayableName?: string
+  colorSchema?: string | null
+  isBorder?: boolean
+  isFill?: boolean
+  shape?: IShape
+}
+
+export interface GraphDraftPatch {
+  displayableName?: string
+  x?: number
+  y?: number
+  types?: GraphPointType[]
+  description?: string
+  info?: string
+  isPassFree?: boolean
+}
+
+export function isHiddenFloorObject(
+  hidden: HiddenFloorObject[],
+  kind: HiddenFloorObject['kind'],
+  id: string,
+): boolean {
+  return hidden.some((item) => item.kind === kind && item.id === id)
+}
+
+export function patchRoom(
+  draft: FloorEditorDraft,
+  id: string,
+  patch: RoomDraftPatch,
+): FloorEditorDraft {
+  return {
+    ...draft,
+    rooms: draft.rooms.map((room) => (room.id === id ? { ...room, ...patch } : room)),
+  }
+}
+
+export function patchService(
+  draft: FloorEditorDraft,
+  id: string,
+  patch: ServiceDraftPatch,
+): FloorEditorDraft {
+  return {
+    ...draft,
+    services: draft.services.map((service) =>
+      service.id === id ? { ...service, ...patch } : service,
+    ),
+  }
+}
+
+export function patchGraphPoint(
+  draft: FloorEditorDraft,
+  id: string,
+  patch: GraphDraftPatch,
+): FloorEditorDraft {
+  return {
+    ...draft,
+    graph: draft.graph.map((point) =>
+      point.id === id ? { ...point, ...patch } : point,
+    ),
+  }
+}
+
+export function deleteFloorObject(
+  draft: FloorEditorDraft,
+  kind: HiddenFloorObject['kind'],
+  id: string,
+): FloorEditorDraft {
+  if (kind === 'room') {
+    return { ...draft, rooms: draft.rooms.filter((room) => room.id !== id) }
+  }
+
+  if (kind === 'service') {
+    return {
+      ...draft,
+      services: draft.services.filter((service) => service.id !== id),
+    }
+  }
+
+  return {
+    ...draft,
+    graph: draft.graph
+      .filter((point) => point.id !== id)
+      .map((point) => ({
+        ...point,
+        links: point.links.filter((link) => link !== id),
+      })),
   }
 }
 

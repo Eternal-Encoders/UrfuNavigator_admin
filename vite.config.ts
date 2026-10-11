@@ -17,4 +17,10 @@ export default defineConfig({
       '@': path.resolve(import.meta.dirname, './src'),
     },
   },
+  server: {
+    open: true,
+    strictPort: true,
+    host: true,
+    port: 5174,
+}
 })

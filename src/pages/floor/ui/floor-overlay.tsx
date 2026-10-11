@@ -1,43 +1,70 @@
-import { ArrowLeft } from 'lucide-react'
-import { useNavigate } from 'react-router'
-
 import type { Floor } from '@/entities/floor'
-import { formatOptional } from '@/shared/lib'
-import { Button, DetailField, DetailGrid } from '@/shared/ui'
+import type { FloorPlanSelection, IColorSchema } from '@/shared/api'
+import type {
+  FloorEditorDraft,
+  GraphDraftPatch,
+  HiddenFloorObject,
+  RoomDraftPatch,
+  SelectedFloorObject,
+  ServiceDraftPatch,
+} from '@/widgets/floor-map'
+
+import { FloorLayerList } from './floor-layer-list'
+import { SelectedObjectPanel } from './selected-object-panel'
 
 interface FloorOverlayProps {
   buildingId: string
   floor: Floor
+  draft: FloorEditorDraft
+  selection: FloorPlanSelection | null
+  hidden: HiddenFloorObject[]
+  schemes: IColorSchema[]
+  selectedObject: SelectedFloorObject | null
+  onSelect: (selection: FloorPlanSelection | null) => void
+  onToggleHidden: (kind: HiddenFloorObject['kind'], id: string) => void
+  onPatchRoom: (id: string, patch: RoomDraftPatch) => void
+  onPatchService: (id: string, patch: ServiceDraftPatch) => void
+  onPatchGraphPoint: (id: string, patch: GraphDraftPatch) => void
+  onDelete: (kind: SelectedFloorObject['kind'], id: string) => void
 }
 
-export function FloorOverlay({ buildingId, floor }: FloorOverlayProps) {
-  const navigate = useNavigate()
-
+export function FloorOverlay({
+  buildingId,
+  floor,
+  draft,
+  selection,
+  hidden,
+  schemes,
+  selectedObject,
+  onSelect,
+  onToggleHidden,
+  onPatchRoom,
+  onPatchService,
+  onPatchGraphPoint,
+  onDelete,
+}: FloorOverlayProps) {
   return (
     <div className="pointer-events-none absolute inset-0 z-10">
-      <div className="absolute left-4 top-4 max-w-sm rounded-lg border border-border/80 bg-card/90 p-4 shadow-sm backdrop-blur-sm">
-        <Button
-          variant="ghost"
-          size="sm"
-          className="-ml-2 mb-3 pointer-events-auto"
-          onClick={() => navigate(`/buildings/${buildingId}`)}
-        >
-          <ArrowLeft className="size-4" />
-          Back to building
-        </Button>
+      <FloorLayerList
+        buildingId={buildingId}
+        draft={draft}
+        selection={selection}
+        hidden={hidden}
+        floor={floor}
+        onSelect={onSelect}
+        onToggleHidden={onToggleHidden}
+      />
 
-        <div className="space-y-1 border-b border-border pb-3">
-          <h2 className="text-base font-semibold">{floor.displayableName}</h2>
-          <p className="font-mono text-xs text-muted-foreground">{floor.id}</p>
-        </div>
-
-        <DetailGrid className="mt-3 sm:grid-cols-2">
-          <DetailField label="Building ID" value={floor.buildingId} mono />
-          <DetailField label="Elevation" value={formatOptional(floor.elevation)} />
-          <DetailField label="Width" value={formatOptional(floor.width)} />
-          <DetailField label="Height" value={formatOptional(floor.height)} />
-        </DetailGrid>
-      </div>
+      {selectedObject && (
+        <SelectedObjectPanel
+          selected={selectedObject}
+          schemes={schemes}
+          onPatchRoom={onPatchRoom}
+          onPatchService={onPatchService}
+          onPatchGraphPoint={onPatchGraphPoint}
+          onDelete={onDelete}
+        />
+      )}
     </div>
   )
 }

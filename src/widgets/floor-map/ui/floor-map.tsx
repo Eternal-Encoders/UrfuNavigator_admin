@@ -1,42 +1,73 @@
 import { FloorPlan } from '@eternal-encoders/konva-floor-plan'
 
-import type { GraphPoint } from '@/entities/graph-point'
-import type { Room } from '@/entities/room'
-import type { Service } from '@/entities/service'
-import type { IColorSchema } from '@/shared/api'
+import type { FloorPlanEdit, FloorPlanSelection, IColorSchema } from '@/shared/api'
 
-import { toFloorPlanRoom } from '../lib/apply-edit'
-import { useFloorEditor } from '../model/use-floor-editor'
+import {
+  isHiddenFloorObject,
+  toFloorPlanRoom,
+  type FloorEditorDraft,
+  type HiddenFloorObject,
+} from '../lib/apply-edit'
 import { useViewport } from '../model/use-viewport'
+import { ShapeHandles, type EditableShape } from './shape-handles'
 
 interface FloorMapProps {
-  floorId: string
-  width: number
-  height: number
-  rooms: Room[]
-  services: Service[]
-  graph: GraphPoint[]
+  draft: FloorEditorDraft
+  selection: FloorPlanSelection | null
+  hidden: HiddenFloorObject[]
   schemes: IColorSchema[]
+  onSelect: (selection: FloorPlanSelection | null) => void
+  onGeometryChange: (edit: FloorPlanEdit) => void
+}
+
+function selectedEditableShape(
+  draft: FloorEditorDraft,
+  selection: FloorPlanSelection | null,
+  hidden: HiddenFloorObject[],
+): EditableShape | null {
+  if (!selection || selection.kind === 'graph') {
+    return null
+  }
+
+  if (isHiddenFloorObject(hidden, selection.kind, selection.id)) {
+    return null
+  }
+
+  const object =
+    selection.kind === 'room'
+      ? draft.rooms.find((room) => room.id === selection.id)
+      : draft.services.find((service) => service.id === selection.id)
+
+  if (!object) {
+    return null
+  }
+
+  if (object.shape.type !== 'rectangle' && object.shape.type !== 'poly') {
+    return null
+  }
+
+  return { kind: selection.kind, id: object.id, shape: object.shape }
 }
 
 export function FloorMap({
-  floorId,
-  width,
-  height,
-  rooms,
-  services,
-  graph,
+  draft,
+  selection,
+  hidden,
   schemes,
+  onSelect,
+  onGeometryChange,
 }: FloorMapProps) {
   const { containerRef, viewport } = useViewport()
-  const { draft, selection, setSelection, applyEdit } = useFloorEditor({
-    floorId,
-    width,
-    height,
-    rooms,
-    services,
-    graph,
-  })
+  const rooms = draft.rooms.filter(
+    (room) => !isHiddenFloorObject(hidden, 'room', room.id),
+  )
+  const services = draft.services.filter(
+    (service) => !isHiddenFloorObject(hidden, 'service', service.id),
+  )
+  const graph = draft.graph.filter(
+    (point) => !isHiddenFloorObject(hidden, 'graph', point.id),
+  )
+  const editableShape = selectedEditableShape(draft, selection, hidden)
 
   return (
     <div ref={containerRef} className="absolute inset-0 bg-background">
@@ -45,9 +76,9 @@ export function FloorMap({
           floor={{
             width: draft.width,
             height: draft.height,
-            rooms: draft.rooms.map(toFloorPlanRoom),
-            services: draft.services,
-            graph: draft.graph.map((point) => ({
+            rooms: rooms.map(toFloorPlanRoom),
+            services,
+            graph: graph.map((point) => ({
               id: point.id,
               x: point.x,
               y: point.y,
@@ -60,10 +91,12 @@ export function FloorMap({
           showGraph
           editor={{
             selection,
-            onSelect: setSelection,
-            onGeometryChange: applyEdit,
+            onSelect,
+            onGeometryChange,
           }}
-        />
+        >
+          <ShapeHandles target={editableShape} onGeometryChange={onGeometryChange} />
+        </FloorPlan>
       )}
     </div>
   )

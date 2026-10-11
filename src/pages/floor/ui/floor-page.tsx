@@ -1,7 +1,11 @@
 import { useNavigate } from 'react-router'
 
 import { Button, Card, CardContent } from '@/shared/ui'
-import { FloorMap } from '@/widgets/floor-map'
+import {
+  FloorMap,
+  resolveSelectedObject,
+  useFloorEditor,
+} from '@/widgets/floor-map'
 
 import { useFloorPageData } from '../model/use-floor-page-data'
 import { FloorOverlay } from './floor-overlay'
@@ -19,6 +23,16 @@ export function FloorPage() {
     isFloorError,
     hasLinkedDataError,
   } = useFloorPageData()
+  const editor = useFloorEditor({
+    floorId: floor?.id ?? '',
+    width: floor?.width ?? 0,
+    height: floor?.height ?? 0,
+    rooms,
+    services,
+    graph: graphPoints,
+    ready: !isContentPending && Boolean(floor),
+  })
+  const selectedObject = resolveSelectedObject(editor.draft, editor.selection)
 
   if (isContentPending) {
     return (
@@ -78,15 +92,28 @@ export function FloorPage() {
 
       <div className="relative min-h-0 flex-1">
         <FloorMap
-          floorId={floor.id}
-          width={floor.width}
-          height={floor.height}
-          rooms={rooms}
-          services={services}
-          graph={graphPoints}
+          draft={editor.draft}
+          selection={editor.selection}
+          hidden={editor.hidden}
           schemes={schemes}
+          onSelect={editor.setSelection}
+          onGeometryChange={editor.applyEdit}
         />
-        <FloorOverlay buildingId={buildingId} floor={floor} />
+        <FloorOverlay
+          buildingId={buildingId}
+          floor={floor}
+          draft={editor.draft}
+          selection={editor.selection}
+          hidden={editor.hidden}
+          schemes={schemes}
+          selectedObject={selectedObject}
+          onSelect={editor.setSelection}
+          onToggleHidden={editor.toggleHidden}
+          onPatchRoom={editor.updateRoom}
+          onPatchService={editor.updateService}
+          onPatchGraphPoint={editor.updateGraphPoint}
+          onDelete={editor.deleteObject}
+        />
       </div>
     </div>
   )
