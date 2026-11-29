@@ -1,13 +1,14 @@
 import type { ColumnDef } from '@tanstack/react-table'
-import { ChevronRight, FolderOpen } from 'lucide-react'
+import { ChevronRight, FolderOpen, Trash2 } from 'lucide-react'
 
 import type { Building } from '@/entities/building'
 import { formatCoordinates, formatDateTime } from '@/shared/lib'
 import { Button } from '@/shared/ui'
 
-export function createBuildingColumns(
-  onOpen: (buildingId: string) => void,
-): ColumnDef<Building>[] {
+export function createBuildingColumns(actions: {
+  onOpen: (buildingId: string) => void
+  onDelete: (building: Building) => void
+}): ColumnDef<Building>[] {
   return [
     {
       accessorKey: 'displayableName',
@@ -15,7 +16,7 @@ export function createBuildingColumns(
       cell: ({ row }) => (
         <button
           type="button"
-          onClick={() => onOpen(row.original.id)}
+          onClick={() => actions.onOpen(row.original.id)}
           className="flex items-center gap-2 font-medium text-primary hover:underline"
         >
           <FolderOpen className="size-4 shrink-0" />
@@ -70,16 +71,26 @@ export function createBuildingColumns(
     {
       id: 'actions',
       header: '',
-      cell: ({ row }) => (
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={() => onOpen(row.original.id)}
-        >
-          Open
-          <ChevronRight className="size-4" />
-        </Button>
-      ),
+      cell: ({ row }) => {
+        const name = row.original.displayableName || row.original.id
+
+        return (
+          <div className="flex justify-end gap-1">
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label={`Delete ${name}`}
+              onClick={() => actions.onDelete(row.original)}
+            >
+              <Trash2 />
+            </Button>
+            <Button variant="ghost" size="sm" onClick={() => actions.onOpen(row.original.id)}>
+              Open
+              <ChevronRight className="size-4" />
+            </Button>
+          </div>
+        )
+      },
     },
   ]
 }

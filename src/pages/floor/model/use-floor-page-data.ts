@@ -105,6 +105,7 @@ export function useFloorPageData() {
   return {
     buildingId,
     floorId,
+    building,
     floor: floor as Floor | undefined,
     rooms: rooms as Room[],
     services: services as Service[],

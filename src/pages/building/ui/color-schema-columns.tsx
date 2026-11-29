@@ -1,6 +1,8 @@
 import type { ColumnDef } from '@tanstack/react-table'
+import { Pencil, Trash2 } from 'lucide-react'
 
 import { formatDateTime, formatOptional } from '@/shared/lib'
+import { Button } from '@/shared/ui'
 
 import type { OrderedColorSchema } from '../model/types'
 
@@ -33,7 +35,11 @@ function collectThemeColors(schema: OrderedColorSchema): string[] {
   return [...colors]
 }
 
-export const colorSchemaColumns: ColumnDef<OrderedColorSchema>[] = [
+export function createColorSchemaColumns(actions: {
+  onEdit: (schema: OrderedColorSchema) => void
+  onDelete: (schema: OrderedColorSchema) => void
+}): ColumnDef<OrderedColorSchema>[] {
+  return [
   {
     accessorKey: 'order',
     header: '#',
@@ -160,4 +166,33 @@ export const colorSchemaColumns: ColumnDef<OrderedColorSchema>[] = [
       </span>
     ),
   },
-]
+  {
+    id: 'actions',
+    header: '',
+    cell: ({ row }) => {
+      const name = row.original.displayableName || row.original.id
+
+      return (
+        <div className="flex justify-end gap-1">
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label={`Edit ${name}`}
+            onClick={() => actions.onEdit(row.original)}
+          >
+            <Pencil />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label={`Delete ${name}`}
+            onClick={() => actions.onDelete(row.original)}
+          >
+            <Trash2 />
+          </Button>
+        </div>
+      )
+    },
+  },
+  ]
+}

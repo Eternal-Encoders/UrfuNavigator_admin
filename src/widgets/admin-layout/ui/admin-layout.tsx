@@ -38,8 +38,9 @@ export function AdminLayout() {
     return pathname === item.to
   })
 
+  const isFloorGps = Boolean(floorId && pathname.endsWith('/gps'))
   const pageTitle = floorId
-    ? activeFloor?.displayableName ?? 'Floor'
+    ? `${activeFloor?.displayableName ?? 'Floor'}${isFloorGps ? ' · GPS' : ''}`
     : buildingId
       ? activeBuilding?.displayableName ?? 'Building'
       : activeNav?.label ?? 'Dashboard'

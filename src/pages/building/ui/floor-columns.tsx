@@ -1,5 +1,5 @@
 import type { ColumnDef } from '@tanstack/react-table'
-import { ChevronRight } from 'lucide-react'
+import { ChevronRight, MapPinned, Pencil, Trash2 } from 'lucide-react'
 
 import { formatDateTime, formatOptional } from '@/shared/lib'
 import { Button } from '@/shared/ui'
@@ -10,9 +10,12 @@ function formatArrayCount(items: string[] | undefined): string {
   return String(items?.length ?? 0)
 }
 
-export function createBuildingFloorColumns(
-  onOpen: (floorId: string) => void,
-): ColumnDef<OrderedFloor>[] {
+export function createBuildingFloorColumns(actions: {
+  onOpen: (floorId: string) => void
+  onGps: (floorId: string) => void
+  onEdit: (floor: OrderedFloor) => void
+  onDelete: (floor: OrderedFloor) => void
+}): ColumnDef<OrderedFloor>[] {
   return [
     {
       accessorKey: 'order',
@@ -34,7 +37,7 @@ export function createBuildingFloorColumns(
       cell: ({ row }) => (
         <button
           type="button"
-          onClick={() => onOpen(row.original.id)}
+          onClick={() => actions.onOpen(row.original.id)}
           className="font-medium text-primary hover:underline"
         >
           {row.getValue('displayableName')}
@@ -129,12 +132,42 @@ export function createBuildingFloorColumns(
     {
       id: 'actions',
       header: '',
-      cell: ({ row }) => (
-        <Button variant="ghost" size="sm" onClick={() => onOpen(row.original.id)}>
-          Open
-          <ChevronRight className="size-4" />
-        </Button>
-      ),
+      cell: ({ row }) => {
+        const name = row.original.displayableName || row.original.id
+
+        return (
+          <div className="flex justify-end gap-1">
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label={`Edit ${name}`}
+              onClick={() => actions.onEdit(row.original)}
+            >
+              <Pencil />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label={`Delete ${name}`}
+              onClick={() => actions.onDelete(row.original)}
+            >
+              <Trash2 />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label={`GPS ${name}`}
+              onClick={() => actions.onGps(row.original.id)}
+            >
+              <MapPinned />
+            </Button>
+            <Button variant="ghost" size="sm" onClick={() => actions.onOpen(row.original.id)}>
+              Open
+              <ChevronRight className="size-4" />
+            </Button>
+          </div>
+        )
+      },
     },
   ]
 }

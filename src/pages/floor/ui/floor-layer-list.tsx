@@ -1,14 +1,17 @@
-import { ArrowLeft, Eye, EyeOff } from 'lucide-react'
+import { ArrowLeft, Eye, EyeOff, ImagePlus, Plus, Trash2 } from 'lucide-react'
+import { useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 
 import type { Floor } from '@/entities/floor'
 import type { FloorPlanSelection } from '@/shared/api'
-import { Button } from '@/shared/ui'
+import { Button, Input } from '@/shared/ui'
 import {
   isHiddenFloorObject,
   type FloorEditorDraft,
   type HiddenFloorObject,
 } from '@/widgets/floor-map'
+
+import { EditorField } from './editor-field'
 
 interface FloorLayerListProps {
   buildingId: string
@@ -18,16 +21,114 @@ interface FloorLayerListProps {
   floor: Floor
   onSelect: (selection: FloorPlanSelection | null) => void
   onToggleHidden: (kind: HiddenFloorObject['kind'], id: string) => void
+  onAddRoom: () => void
+  onAddService: () => void
+  onAddGraphPoint: () => void
   canSave: boolean
   isSaving: boolean
   saveError: string | null
   onSave: () => void
+  onFloorSize: (width: number, height: number) => void
+  backgroundImage: {
+    imageUrl: string | null
+    x: number
+    y: number
+    width: number
+    height: number
+    opacity: number
+    rotation: number
+  }
+  onBackgroundFile: (file: File) => Promise<void>
+  onPatchBackground: (patch: {
+    x?: number
+    y?: number
+    width?: number
+    height?: number
+    opacity?: number
+    rotation?: number
+  }) => void
+  onClearBackground: () => void
+  backgroundError: string | null
+}
+
+function FloorSizeField({
+  label,
+  value,
+  onCommit,
+}: {
+  label: string
+  value: number
+  onCommit: (value: number) => void
+}) {
+  const [text, setText] = useState<string | null>(null)
+
+  return (
+    <EditorField label={label}>
+      <Input
+        type="number"
+        step="any"
+        value={text ?? (Number.isFinite(value) ? value : '')}
+        onFocus={() => setText(String(value))}
+        onChange={(event) => setText(event.target.value)}
+        onBlur={() => {
+          const typed = text
+          setText(null)
+          if (typed == null) {
+            return
+          }
+
+          const next = Number(typed)
+          if (Number.isFinite(next) && next !== value) {
+            onCommit(next)
+          }
+        }}
+      />
+    </EditorField>
+  )
+}
+
+function NumberField({
+  label,
+  value,
+  step = 'any',
+  onCommit,
+}: {
+  label: string
+  value: number
+  step?: string
+  onCommit: (value: number) => void
+}) {
+  const [text, setText] = useState<string | null>(null)
+
+  return (
+    <EditorField label={label}>
+      <Input
+        type="number"
+        step={step}
+        value={text ?? (Number.isFinite(value) ? value : '')}
+        onFocus={() => setText(String(value))}
+        onChange={(event) => setText(event.target.value)}
+        onBlur={() => {
+          const typed = text
+          setText(null)
+          if (typed == null) {
+            return
+          }
+
+          const next = Number(typed)
+          if (Number.isFinite(next)) {
+            onCommit(next)
+          }
+        }}
+      />
+    </EditorField>
+  )
 }
 
 const groups = [
-  { kind: 'room', title: 'Rooms' },
-  { kind: 'service', title: 'Services' },
-  { kind: 'graph', title: 'Graph points' },
+  { kind: 'room', title: 'Rooms', addLabel: 'Add room' },
+  { kind: 'service', title: 'Services', addLabel: 'Add service' },
+  { kind: 'graph', title: 'Graph points', addLabel: 'Add graph point' },
 ] as const
 
 export function FloorLayerList({
@@ -38,12 +139,22 @@ export function FloorLayerList({
   floor,
   onSelect,
   onToggleHidden,
+  onAddRoom,
+  onAddService,
+  onAddGraphPoint,
   canSave,
   isSaving,
   saveError,
   onSave,
+  onFloorSize,
+  backgroundImage,
+  onBackgroundFile,
+  onPatchBackground,
+  onClearBackground,
+  backgroundError,
 }: FloorLayerListProps) {
   const navigate = useNavigate()
+  const fileInputRef = useRef<HTMLInputElement | null>(null)
   const objects = {
     room: draft.rooms,
     service: draft.services,
@@ -67,9 +178,119 @@ export function FloorLayerList({
             <h2 className="truncate text-base font-semibold">{floor.displayableName}</h2>
             <p className="truncate font-mono text-xs text-muted-foreground">{floor.id}</p>
           </div>
-          <Button size="sm" disabled={!canSave || isSaving} onClick={onSave}>
-            {isSaving ? 'Saving…' : 'Save'}
-          </Button>
+          <div className="flex shrink-0 gap-2">
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() =>
+                navigate(`/buildings/${buildingId}/floors/${floor.id}/gps`)
+              }
+            >
+              GPS
+            </Button>
+            <Button size="sm" disabled={!canSave || isSaving} onClick={onSave}>
+              {isSaving ? 'Saving…' : 'Save'}
+            </Button>
+          </div>
+        </div>
+        <div className="grid grid-cols-2 gap-2">
+          <FloorSizeField
+            label="Width"
+            value={draft.width}
+            onCommit={(width) => onFloorSize(width, draft.height)}
+          />
+          <FloorSizeField
+            label="Height"
+            value={draft.height}
+            onCommit={(height) => onFloorSize(draft.width, height)}
+          />
+        </div>
+        <div className="space-y-2 rounded-md border border-border/80 p-3">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+              Background helper
+            </p>
+            <div className="flex items-center gap-1">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => fileInputRef.current?.click()}
+              >
+                <ImagePlus className="size-4" />
+                {backgroundImage.imageUrl ? 'Replace' : 'Add image'}
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                disabled={!backgroundImage.imageUrl}
+                aria-label="Remove background image"
+                onClick={onClearBackground}
+              >
+                <Trash2 />
+              </Button>
+            </div>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={(event) => {
+                const file = event.target.files?.[0]
+                if (!file) {
+                  return
+                }
+                void onBackgroundFile(file).catch(() => {
+                  // File-load errors are surfaced via backgroundError state.
+                })
+                event.target.value = ''
+              }}
+            />
+          </div>
+          {backgroundImage.imageUrl ? (
+            <div className="grid grid-cols-2 gap-2">
+              <NumberField
+                label="X"
+                value={backgroundImage.x}
+                onCommit={(x) => onPatchBackground({ x })}
+              />
+              <NumberField
+                label="Y"
+                value={backgroundImage.y}
+                onCommit={(y) => onPatchBackground({ y })}
+              />
+              <NumberField
+                label="Width"
+                value={backgroundImage.width}
+                onCommit={(width) => onPatchBackground({ width })}
+              />
+              <NumberField
+                label="Height"
+                value={backgroundImage.height}
+                onCommit={(height) => onPatchBackground({ height })}
+              />
+              <NumberField
+                label="Opacity"
+                value={backgroundImage.opacity}
+                step="0.05"
+                onCommit={(opacity) => onPatchBackground({ opacity })}
+              />
+              <NumberField
+                label="Rotation"
+                value={backgroundImage.rotation}
+                step="1"
+                onCommit={(rotation) => onPatchBackground({ rotation })}
+              />
+            </div>
+          ) : (
+            <p className="text-sm text-muted-foreground">
+              Add an image to use it as a temporary drawing guide.
+            </p>
+          )}
+          {backgroundError && (
+            <p className="text-sm text-destructive">{backgroundError}</p>
+          )}
         </div>
         {saveError && <p className="text-sm text-destructive">{saveError}</p>}
       </div>
@@ -77,11 +298,28 @@ export function FloorLayerList({
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
         {groups.map((group) => {
           const items = objects[group.kind]
+          const onAdd =
+            group.kind === 'room'
+              ? onAddRoom
+              : group.kind === 'service'
+                ? onAddService
+                : onAddGraphPoint
           return (
             <section key={group.kind} className="space-y-1">
-              <h3 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                {group.title}
-              </h3>
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                  {group.title}
+                </h3>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label={group.addLabel}
+                  onClick={onAdd}
+                >
+                  <Plus />
+                </Button>
+              </div>
               {items.length === 0 ? (
                 <p className="px-2 py-1 text-sm text-muted-foreground">None</p>
               ) : (

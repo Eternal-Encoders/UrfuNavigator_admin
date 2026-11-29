@@ -16,16 +16,11 @@ import {
   DetailGrid,
 } from '@/shared/ui'
 
-import type { OrderedFloor } from '../model/types'
-
 interface BuildingInfoSectionProps {
   building: Building
-  floors: OrderedFloor[]
 }
 
-export function BuildingInfoSection({ building, floors }: BuildingInfoSectionProps) {
-  const floorsWithGps = floors.filter((floor) => floor.gps != null)
-
+export function BuildingInfoSection({ building }: BuildingInfoSectionProps) {
   return (
     <div className="space-y-6">
       <Card>
@@ -81,33 +76,6 @@ export function BuildingInfoSection({ building, floors }: BuildingInfoSectionPro
           </DetailGrid>
         </CardContent>
       </Card>
-
-      {floorsWithGps.length > 0 && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">GPS (from floors)</CardTitle>
-            <CardDescription>
-              Building GPS is derived from linked floor GPS data.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <DetailGrid>
-              {floorsWithGps.map((floor) => (
-                <DetailField
-                  key={floor.id}
-                  label={floor.displayableName}
-                  value={
-                    floor.gps
-                      ? `Altitude ${formatOptional(floor.gps.altitude)} m`
-                      : '—'
-                  }
-                  mono
-                />
-              ))}
-            </DetailGrid>
-          </CardContent>
-        </Card>
-      )}
     </div>
   )
 }

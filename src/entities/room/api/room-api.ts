@@ -1,6 +1,16 @@
 import type { Room } from '../model/types'
 import { apiSlice, fetchDocumentsByIds } from '@/shared/api'
 
+export type FloorRoomCreateBody = Omit<
+  Room,
+  'id' | 'createdAt' | 'updatedAt' | 'author' | 'lastUpdatedBy'
+>
+
+interface CreateFloorRoomArgs {
+  floorId: string
+  body: FloorRoomCreateBody
+}
+
 export const roomApi = apiSlice.injectEndpoints({
   endpoints: (builder) => ({
     getRoom: builder.query<Room, string>({
@@ -14,6 +24,17 @@ export const roomApi = apiSlice.injectEndpoints({
       providesTags: (result) =>
         result ? result.map(({ id }) => ({ type: 'Room' as const, id })) : [],
     }),
+    createFloorRoom: builder.mutation<{ id: string }, CreateFloorRoomArgs>({
+      query: ({ floorId, body }) => ({
+        url: `floors/${floorId}/rooms`,
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: (_result, _error, { floorId }) => [
+        { type: 'Floor', id: floorId },
+        { type: 'Room', id: 'LIST' },
+      ],
+    }),
     updateRoom: builder.mutation<Room, Room>({
       query: (room) => ({
         url: `rooms/${room.id}`,
@@ -25,4 +46,9 @@ export const roomApi = apiSlice.injectEndpoints({
   }),
 })
 
-export const { useGetRoomQuery, useGetRoomsByIdsQuery, useUpdateRoomMutation } = roomApi
+export const {
+  useGetRoomQuery,
+  useGetRoomsByIdsQuery,
+  useCreateFloorRoomMutation,
+  useUpdateRoomMutation,
+} = roomApi

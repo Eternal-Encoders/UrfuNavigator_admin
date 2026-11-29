@@ -6,7 +6,6 @@ import { useGetColorSchemasByIdsQuery } from '@/entities/color-schema'
 import { useGetFloorsByIdsQuery } from '@/entities/floor'
 import { isQueryPending, orderByIds } from '@/shared/lib'
 
-import { createBuildingFloorColumns } from '../ui/floor-columns'
 import type { OrderedColorSchema, OrderedFloor } from './types'
 
 export function useBuildingDetail() {
@@ -64,14 +63,6 @@ export function useBuildingDetail() {
     [fetchedColorSchemes, colorSchemeIds],
   )
 
-  const floorColumns = useMemo(
-    () =>
-      createBuildingFloorColumns((floorId) =>
-        navigate(`/buildings/${buildingId}/floors/${floorId}`),
-      ),
-    [buildingId, navigate],
-  )
-
   return {
     buildingId,
     navigate,
@@ -80,7 +71,6 @@ export function useBuildingDetail() {
     colorSchemeIds,
     floors,
     colorSchemas,
-    floorColumns,
     isBuildingPending,
     isBuildingError,
     isFloorsPending,

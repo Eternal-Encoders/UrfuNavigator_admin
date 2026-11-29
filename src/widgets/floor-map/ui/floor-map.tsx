@@ -8,7 +8,10 @@ import {
   type FloorEditorDraft,
   type HiddenFloorObject,
 } from '../lib/apply-edit'
+import { contentExtent } from '../lib/floor-bounds'
 import { useViewport } from '../model/use-viewport'
+import { FloorBounds } from './floor-bounds'
+import { FloorBackgroundHelper } from './floor-background-helper'
 import { ShapeHandles, type HandleTarget } from './shape-handles'
 
 interface FloorMapProps {
@@ -19,6 +22,23 @@ interface FloorMapProps {
   onSelect: (selection: FloorPlanSelection | null) => void
   onGeometryChange: (edit: FloorPlanEdit) => void
   onChildrenChange: (id: string, children: IShape[]) => void
+  onFloorSize: (width: number, height: number) => void
+  backgroundImage: {
+    imageUrl: string | null
+    x: number
+    y: number
+    width: number
+    height: number
+    opacity: number
+    rotation: number
+  }
+  onBackgroundImageChange: (next: {
+    x: number
+    y: number
+    width: number
+    height: number
+    rotation: number
+  }) => void
 }
 
 function selectedHandleTarget(
@@ -59,6 +79,9 @@ export function FloorMap({
   onSelect,
   onGeometryChange,
   onChildrenChange,
+  onFloorSize,
+  backgroundImage,
+  onBackgroundImageChange,
 }: FloorMapProps) {
   const { containerRef, viewport } = useViewport()
   const rooms = draft.rooms.filter(
@@ -71,6 +94,7 @@ export function FloorMap({
     (point) => !isHiddenFloorObject(hidden, 'graph', point.id),
   )
   const handleTarget = selectedHandleTarget(draft, selection, hidden)
+  const extent = contentExtent(draft)
 
   return (
     <div ref={containerRef} className="absolute inset-0 bg-background">
@@ -98,6 +122,25 @@ export function FloorMap({
             onGeometryChange,
           }}
         >
+          {backgroundImage.imageUrl && (
+            <FloorBackgroundHelper
+              imageUrl={backgroundImage.imageUrl}
+              x={backgroundImage.x}
+              y={backgroundImage.y}
+              width={backgroundImage.width}
+              height={backgroundImage.height}
+              opacity={backgroundImage.opacity}
+              rotation={backgroundImage.rotation}
+              onChange={onBackgroundImageChange}
+            />
+          )}
+          <FloorBounds
+            width={draft.width}
+            height={draft.height}
+            minWidth={extent.width}
+            minHeight={extent.height}
+            onSizeChange={onFloorSize}
+          />
           <ShapeHandles
             target={handleTarget}
             onGeometryChange={onGeometryChange}

@@ -2,6 +2,16 @@ import { apiSlice, fetchDocumentsByIds } from '@/shared/api'
 
 import type { GraphPoint } from '../model/types'
 
+export type FloorGraphPointCreateBody = Omit<
+  GraphPoint,
+  'id' | 'createdAt' | 'updatedAt' | 'author' | 'lastUpdatedBy'
+>
+
+interface CreateFloorGraphPointArgs {
+  floorId: string
+  body: FloorGraphPointCreateBody
+}
+
 export const graphPointApi = apiSlice.injectEndpoints({
   endpoints: (builder) => ({
     getGraphPoint: builder.query<GraphPoint, string>({
@@ -16,6 +26,17 @@ export const graphPointApi = apiSlice.injectEndpoints({
         result
           ? result.map(({ id }) => ({ type: 'GraphPoint' as const, id }))
           : [],
+    }),
+    createFloorGraphPoint: builder.mutation<{ id: string }, CreateFloorGraphPointArgs>({
+      query: ({ floorId, body }) => ({
+        url: `floors/${floorId}/graph-points`,
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: (_result, _error, { floorId }) => [
+        { type: 'Floor', id: floorId },
+        { type: 'GraphPoint', id: 'LIST' },
+      ],
     }),
     updateGraphPoint: builder.mutation<GraphPoint, GraphPoint>({
       query: (point) => ({
@@ -33,5 +54,6 @@ export const graphPointApi = apiSlice.injectEndpoints({
 export const {
   useGetGraphPointQuery,
   useGetGraphPointsByIdsQuery,
+  useCreateFloorGraphPointMutation,
   useUpdateGraphPointMutation,
 } = graphPointApi

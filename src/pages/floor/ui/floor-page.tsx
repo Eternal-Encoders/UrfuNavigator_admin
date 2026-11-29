@@ -1,5 +1,7 @@
+import { useEffect } from 'react'
 import { useNavigate } from 'react-router'
 
+import type { FloorPlanSelection } from '@/shared/api'
 import { Button, Card, CardContent } from '@/shared/ui'
 import {
   FloorMap,
@@ -7,14 +9,22 @@ import {
   useFloorEditor,
 } from '@/widgets/floor-map'
 
+import {
+  createDraftGraphPoint,
+  createDraftRoom,
+  createDraftService,
+} from '../lib/create-floor-object'
+import { useFloorBackgroundHelper } from '../model/use-floor-background-helper'
 import { useFloorPageData } from '../model/use-floor-page-data'
-import { floorDraftsEqual, useSaveFloorDraft } from '../model/use-save-floor-draft'
+import { useModifierKeys } from '../model/use-modifier-keys'
+import { floorEditorIsDirty, useSaveFloorDraft } from '../model/use-save-floor-draft'
 import { FloorOverlay } from './floor-overlay'
 
 export function FloorPage() {
   const navigate = useNavigate()
   const {
     buildingId,
+    building,
     floor,
     rooms,
     services,
@@ -33,16 +43,61 @@ export function FloorPage() {
     graph: graphPoints,
     ready: !isContentPending && Boolean(floor),
   })
-  const { save, isSaving, error: saveError } = useSaveFloorDraft(floor?.id ?? '')
+  const { save, isSaving, error: saveError } = useSaveFloorDraft(floor)
+  const { background, error: backgroundError, setFile, patchBackground, clearBackground } =
+    useFloorBackgroundHelper(floor?.id ?? null)
+  const { modifiers, isEditableTarget } = useModifierKeys()
   const selectedObject = resolveSelectedObject(editor.draft, editor.selection)
-  const canSave = !floorDraftsEqual(editor.baseline, editor.draft)
+  const pendingRemote = Object.values(editor.pendingRemoteGraph)
+  const canSave = floorEditorIsDirty(
+    editor.baseline,
+    editor.draft,
+    pendingRemote.length,
+  )
+
+  const selectedGraphId =
+    editor.selection?.kind === 'graph' ? editor.selection.id : null
+  const { deleteObject } = editor
+
+  useEffect(() => {
+    function onKeyUp(event: KeyboardEvent) {
+      if (event.key !== 'Delete' && event.key !== 'Backspace') {
+        return
+      }
+      if (isEditableTarget(event.target)) {
+        return
+      }
+      if (!selectedGraphId) {
+        return
+      }
+
+      event.preventDefault()
+      deleteObject('graph', selectedGraphId)
+    }
+
+    window.addEventListener('keyup', onKeyUp)
+    return () => window.removeEventListener('keyup', onKeyUp)
+  }, [deleteObject, isEditableTarget, selectedGraphId])
 
   async function handleSave() {
-    const saved = editor.draft
-    const ok = await save(editor.baseline, saved)
-    if (ok) {
-      editor.acceptBaseline(saved)
+    const result = await save(editor.baseline, editor.draft, pendingRemote)
+    if (result) {
+      editor.acceptSaved(result.draft, result.idMap)
     }
+  }
+
+  function handleSelect(selection: FloorPlanSelection | null) {
+    if (
+      selection?.kind === 'graph' &&
+      editor.selection?.kind === 'graph' &&
+      editor.selection.id !== selection.id &&
+      (modifiers.current.ctrlKey || modifiers.current.shiftKey)
+    ) {
+      editor.handleGraphSelect(selection.id, modifiers.current)
+      return
+    }
+
+    editor.setSelection(selection)
   }
 
   if (isContentPending) {
@@ -107,23 +162,50 @@ export function FloorPage() {
           selection={editor.selection}
           hidden={editor.hidden}
           schemes={schemes}
-          onSelect={editor.setSelection}
+          onSelect={handleSelect}
           onGeometryChange={editor.applyEdit}
           onChildrenChange={(id, children) => editor.updateRoom(id, { children })}
+          onFloorSize={editor.setFloorSize}
+          backgroundImage={background}
+          onBackgroundImageChange={patchBackground}
         />
         <FloorOverlay
           buildingId={buildingId}
+          buildingFloorIds={building?.floors ?? []}
           floor={floor}
           draft={editor.draft}
           selection={editor.selection}
           hidden={editor.hidden}
           schemes={schemes}
           selectedObject={selectedObject}
-          onSelect={editor.setSelection}
+          pendingRemoteGraph={editor.pendingRemoteGraph}
+          onSelect={handleSelect}
           onToggleHidden={editor.toggleHidden}
           onPatchRoom={editor.updateRoom}
           onPatchService={editor.updateService}
           onPatchGraphPoint={editor.updateGraphPoint}
+          onUnlinkGraphPoint={editor.unlinkGraphPoint}
+          onUnlinkRemoteGraphPoint={editor.unlinkRemoteGraphPoint}
+          onLinkRemoteStair={editor.linkRemoteStair}
+          onAddRoom={() => {
+            editor.addObject('room', createDraftRoom(editor.draft.width, editor.draft.height))
+          }}
+          onAddService={() => {
+            editor.addObject(
+              'service',
+              createDraftService(editor.draft.width, editor.draft.height),
+            )
+          }}
+          onAddGraphPoint={() => {
+            editor.addGraphPoint(
+              createDraftGraphPoint(
+                floor.buildingId,
+                floor.id,
+                editor.draft.width,
+                editor.draft.height,
+              ),
+            )
+          }}
           onDelete={editor.deleteObject}
           canSave={canSave}
           isSaving={isSaving}
@@ -131,6 +213,14 @@ export function FloorPage() {
           onSave={() => {
             void handleSave()
           }}
+          onFloorSize={editor.setFloorSize}
+          backgroundImage={background}
+          onBackgroundFile={async (file) => {
+            await setFile(file, editor.draft.width, editor.draft.height)
+          }}
+          onPatchBackground={patchBackground}
+          onClearBackground={clearBackground}
+          backgroundError={backgroundError}
         />
       </div>
     </div>

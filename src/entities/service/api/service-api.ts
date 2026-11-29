@@ -1,6 +1,16 @@
 import type { Service } from '../model/types'
 import { apiSlice, fetchDocumentsByIds } from '@/shared/api'
 
+export type FloorServiceCreateBody = Omit<
+  Service,
+  'id' | 'createdAt' | 'updatedAt' | 'author' | 'lastUpdatedBy'
+>
+
+interface CreateFloorServiceArgs {
+  floorId: string
+  body: FloorServiceCreateBody
+}
+
 export const serviceApi = apiSlice.injectEndpoints({
   endpoints: (builder) => ({
     getService: builder.query<Service, string>({
@@ -15,6 +25,17 @@ export const serviceApi = apiSlice.injectEndpoints({
         result
           ? result.map(({ id }) => ({ type: 'Service' as const, id }))
           : [],
+    }),
+    createFloorService: builder.mutation<{ id: string }, CreateFloorServiceArgs>({
+      query: ({ floorId, body }) => ({
+        url: `floors/${floorId}/services`,
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: (_result, _error, { floorId }) => [
+        { type: 'Floor', id: floorId },
+        { type: 'Service', id: 'LIST' },
+      ],
     }),
     updateService: builder.mutation<Service, Service>({
       query: (service) => ({
@@ -32,5 +53,6 @@ export const serviceApi = apiSlice.injectEndpoints({
 export const {
   useGetServiceQuery,
   useGetServicesByIdsQuery,
+  useCreateFloorServiceMutation,
   useUpdateServiceMutation,
 } = serviceApi

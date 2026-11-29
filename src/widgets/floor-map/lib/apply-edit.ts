@@ -75,6 +75,7 @@ export interface GraphDraftPatch {
   x?: number
   y?: number
   types?: GraphPointType[]
+  links?: string[]
   description?: string
   info?: string
   isPassFree?: boolean
@@ -123,6 +124,22 @@ export function patchGraphPoint(
       point.id === id ? { ...point, ...patch } : point,
     ),
   }
+}
+
+export function addFloorObject(
+  draft: FloorEditorDraft,
+  kind: HiddenFloorObject['kind'],
+  object: Room | Service | GraphPoint,
+): FloorEditorDraft {
+  if (kind === 'room') {
+    return { ...draft, rooms: [...draft.rooms, object as Room] }
+  }
+
+  if (kind === 'service') {
+    return { ...draft, services: [...draft.services, object as Service] }
+  }
+
+  return { ...draft, graph: [...draft.graph, object as GraphPoint] }
 }
 
 export function deleteFloorObject(

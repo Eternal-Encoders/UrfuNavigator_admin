@@ -1,4 +1,5 @@
 export {
+  useCreateFloorGraphPointMutation,
   useGetGraphPointQuery,
   useGetGraphPointsByIdsQuery,
   useUpdateGraphPointMutation,

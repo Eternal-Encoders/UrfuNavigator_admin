@@ -3,6 +3,7 @@ import { Navigate, Outlet, Route, Routes } from 'react-router'
 import { BuildingDetailPage } from '@/pages/building'
 import { BuildingsPage } from '@/pages/buildings'
 import { FloorPage } from '@/pages/floor'
+import { FloorGpsPage } from '@/pages/floor-gps'
 import { LoginPage } from '@/pages/login'
 import { AdminLayout } from '@/widgets/admin-layout'
 
@@ -41,6 +42,10 @@ export function AppRouter() {
           <Route
             path="buildings/:buildingId/floors/:floorId"
             element={<FloorPage />}
+          />
+          <Route
+            path="buildings/:buildingId/floors/:floorId/gps"
+            element={<FloorGpsPage />}
           />
         </Route>
       </Route>

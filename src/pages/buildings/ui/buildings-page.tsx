@@ -15,10 +15,16 @@ import {
   DataTable,
 } from '@/shared/ui'
 
+import { useBuildingCreate } from '../model/use-building-create'
+import { useBuildingDelete } from '../model/use-building-delete'
+import { BuildingCreateDialog } from './building-create-dialog'
 import { createBuildingColumns } from './columns'
+import { DeleteBuildingDialog } from './delete-building-dialog'
 
 export function BuildingsPage() {
   const navigate = useNavigate()
+  const create = useBuildingCreate()
+  const remove = useBuildingDelete()
   const {
     data,
     isLoading,
@@ -34,10 +40,13 @@ export function BuildingsPage() {
       return []
     }
 
-    return createBuildingColumns((buildingId) => {
-      navigate(`/buildings/${buildingId}`)
+    return createBuildingColumns({
+      onOpen: (buildingId) => {
+        navigate(`/buildings/${buildingId}`)
+      },
+      onDelete: remove.requestDelete,
     })
-  }, [data, navigate])
+  }, [data, navigate, remove.requestDelete])
 
   return (
     <Card>
@@ -47,7 +56,7 @@ export function BuildingsPage() {
           Each building is a folder containing ordered color schemas and floors.
         </CardDescription>
         <CardAction>
-          <Button size="sm">
+          <Button size="sm" onClick={create.openCreate}>
             <Plus className="size-4" />
             Add building
           </Button>
@@ -74,6 +83,37 @@ export function BuildingsPage() {
           />
         )}
       </CardContent>
+      {create.draft ? (
+        <BuildingCreateDialog
+          open
+          draft={create.draft}
+          saving={create.saving}
+          canSave={create.canSave}
+          error={create.saveError}
+          onDraftChange={create.setDraft}
+          onOpenChange={(open) => {
+            if (!open) {
+              create.closeEditor()
+            }
+          }}
+          onSubmit={() => {
+            void create.submit()
+          }}
+        />
+      ) : null}
+      <DeleteBuildingDialog
+        building={remove.pendingDelete}
+        deleting={remove.deleting}
+        error={remove.deleteError}
+        onOpenChange={(open) => {
+          if (!open) {
+            remove.cancelDelete()
+          }
+        }}
+        onConfirm={() => {
+          void remove.confirmDelete()
+        }}
+      />
     </Card>
   )
 }

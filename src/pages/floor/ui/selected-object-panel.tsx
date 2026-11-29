@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 
 import type { GraphPoint } from '@/entities/graph-point'
 import type { Room } from '@/entities/room'
@@ -8,21 +8,30 @@ import { graphPointTypes } from '@/shared/api'
 import { formatDateTime, formatOptional } from '@/shared/lib'
 import { Button, DetailField } from '@/shared/ui'
 import type {
+  FloorEditorDraft,
   GraphDraftPatch,
   RoomDraftPatch,
   SelectedFloorObject,
   ServiceDraftPatch,
 } from '@/widgets/floor-map'
 
+import { useStairLinkOptions } from '../model/use-stair-link-options'
 import { CheckboxField, NumberField, SelectField, TextField } from './editor-field'
 import { ChildShapeList, ShapeFields } from './shape-fields'
 
 interface SelectedObjectPanelProps {
   selected: SelectedFloorObject
   schemes: IColorSchema[]
+  draft: FloorEditorDraft
+  buildingFloorIds: string[]
+  currentFloorId: string
+  pendingRemoteGraph: Record<string, GraphPoint>
   onPatchRoom: (id: string, patch: RoomDraftPatch) => void
   onPatchService: (id: string, patch: ServiceDraftPatch) => void
   onPatchGraphPoint: (id: string, patch: GraphDraftPatch) => void
+  onUnlinkGraphPoint: (id: string, peerId: string) => void
+  onUnlinkRemoteGraphPoint: (localId: string, remote: GraphPoint) => void
+  onLinkRemoteStair: (localId: string, remote: GraphPoint) => void
   onDelete: (kind: SelectedFloorObject['kind'], id: string) => void
 }
 
@@ -36,14 +45,6 @@ const typeOptions = [
   { value: '', label: 'None' },
   ...Object.values(graphPointTypes).map((type) => ({ value: type, label: type })),
 ]
-
-function formatList(items: string[] | null | undefined): string {
-  if (!items?.length) {
-    return '—'
-  }
-
-  return items.join(', ')
-}
 
 function AuditFields({ document }: { document: AuditDocument }) {
   return (
@@ -172,16 +173,96 @@ function ServiceFields({
 
 function GraphFields({
   point,
+  draft,
+  buildingFloorIds,
+  currentFloorId,
+  pendingRemoteGraph,
   onPatch,
+  onUnlink,
+  onUnlinkRemote,
+  onLinkRemote,
 }: {
   point: GraphPoint
+  draft: FloorEditorDraft
+  buildingFloorIds: string[]
+  currentFloorId: string
+  pendingRemoteGraph: Record<string, GraphPoint>
   onPatch: (patch: GraphDraftPatch) => void
+  onUnlink: (peerId: string) => void
+  onUnlinkRemote: (remote: GraphPoint) => void
+  onLinkRemote: (remote: GraphPoint) => void
 }) {
+  const isStair = point.types.includes(graphPointTypes.StairType)
+  const { options: stairOptions, isLoading: isStairsLoading } = useStairLinkOptions(
+    buildingFloorIds,
+    currentFloorId,
+    isStair,
+  )
+
+  const draftById = useMemo(
+    () => new Map(draft.graph.map((item) => [item.id, item])),
+    [draft.graph],
+  )
+
+  const stairById = useMemo(
+    () => new Map(stairOptions.map((option) => [option.point.id, option])),
+    [stairOptions],
+  )
+
+  const availableStairs = useMemo(
+    () =>
+      stairOptions.filter(
+        (option) =>
+          option.point.id !== point.id && !point.links.includes(option.point.id),
+      ),
+    [stairOptions, point.id, point.links],
+  )
+
   function toggleType(type: GraphPointType, checked: boolean) {
     const types = checked
       ? [...point.types, type]
       : point.types.filter((item) => item !== type)
     onPatch({ types })
+  }
+
+  function linkLabel(peerId: string): string {
+    const local = draftById.get(peerId)
+    if (local) {
+      return local.displayableName?.trim() || peerId
+    }
+
+    const pending = pendingRemoteGraph[peerId]
+    if (pending) {
+      const stair = stairById.get(peerId)
+      if (stair) {
+        return stair.label
+      }
+      return pending.displayableName?.trim() || peerId
+    }
+
+    const stair = stairById.get(peerId)
+    if (stair) {
+      return stair.label
+    }
+
+    return peerId
+  }
+
+  function removeLink(peerId: string) {
+    const local = draftById.get(peerId)
+    if (local) {
+      onUnlink(peerId)
+      return
+    }
+
+    const remote =
+      pendingRemoteGraph[peerId] ?? stairById.get(peerId)?.point
+    if (remote) {
+      onUnlinkRemote(remote)
+      return
+    }
+
+    onUnlink(peerId)
   }
 
   return (
@@ -211,7 +292,66 @@ function GraphFields({
           ))}
         </div>
       </div>
-      <DetailField label="Links" value={formatList(point.links)} mono />
+      <div className="space-y-2">
+        <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+          Links
+        </p>
+        {point.links.length === 0 ? (
+          <p className="text-sm text-muted-foreground">No links</p>
+        ) : (
+          <ul className="space-y-1">
+            {point.links.map((peerId) => (
+              <li
+                key={peerId}
+                className="flex items-center justify-between gap-2 rounded-md border border-border/60 px-2 py-1.5"
+              >
+                <span className="min-w-0 truncate font-mono text-xs" title={peerId}>
+                  {linkLabel(peerId)}
+                </span>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="h-7 shrink-0 px-2"
+                  onClick={() => removeLink(peerId)}
+                >
+                  Remove
+                </Button>
+              </li>
+            ))}
+          </ul>
+        )}
+        <p className="text-xs text-muted-foreground">
+          Ctrl-click another point to toggle a link. Shift-click to align the path.
+        </p>
+      </div>
+      {isStair && (
+        <div className="space-y-2">
+          <SelectField
+            label="Link stair on other floor"
+            value=""
+            options={[
+              {
+                value: '',
+                label: isStairsLoading ? 'Loading stairs…' : 'Select stair…',
+              },
+              ...availableStairs.map((option) => ({
+                value: option.point.id,
+                label: option.label,
+              })),
+            ]}
+            onChange={(value) => {
+              if (!value) {
+                return
+              }
+              const option = stairById.get(value)
+              if (option) {
+                onLinkRemote(option.point)
+              }
+            }}
+          />
+        </div>
+      )}
       <TextField
         label="Description"
         value={point.description}
@@ -235,9 +375,16 @@ function GraphFields({
 export function SelectedObjectPanel({
   selected,
   schemes,
+  draft,
+  buildingFloorIds,
+  currentFloorId,
+  pendingRemoteGraph,
   onPatchRoom,
   onPatchService,
   onPatchGraphPoint,
+  onUnlinkGraphPoint,
+  onUnlinkRemoteGraphPoint,
+  onLinkRemoteStair,
   onDelete,
 }: SelectedObjectPanelProps) {
   const [confirmingDelete, setConfirmingDelete] = useState(false)
@@ -277,7 +424,16 @@ export function SelectedObjectPanel({
         {selected.kind === 'graph' && (
           <GraphFields
             point={selected.object}
+            draft={draft}
+            buildingFloorIds={buildingFloorIds}
+            currentFloorId={currentFloorId}
+            pendingRemoteGraph={pendingRemoteGraph}
             onPatch={(patch) => onPatchGraphPoint(selected.object.id, patch)}
+            onUnlink={(peerId) => onUnlinkGraphPoint(selected.object.id, peerId)}
+            onUnlinkRemote={(remote) =>
+              onUnlinkRemoteGraphPoint(selected.object.id, remote)
+            }
+            onLinkRemote={(remote) => onLinkRemoteStair(selected.object.id, remote)}
           />
         )}
       </dl>

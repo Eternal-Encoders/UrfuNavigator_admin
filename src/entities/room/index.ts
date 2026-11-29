@@ -1,4 +1,5 @@
 export {
+  useCreateFloorRoomMutation,
   useGetRoomQuery,
   useGetRoomsByIdsQuery,
   useUpdateRoomMutation,

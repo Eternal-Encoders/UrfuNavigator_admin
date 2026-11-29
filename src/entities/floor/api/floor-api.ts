@@ -32,6 +32,14 @@ export const floorApi = apiSlice.injectEndpoints({
           ? result.map(({ id }) => ({ type: 'Floor' as const, id }))
           : [],
     }),
+    updateFloor: builder.mutation<Floor, Floor>({
+      query: (floor) => ({
+        url: `floors/${floor.id}`,
+        method: 'PUT',
+        body: floor,
+      }),
+      invalidatesTags: (_result, _error, floor) => [{ type: 'Floor', id: floor.id }],
+    }),
     listFloors: builder.query<Floor[], void>({
       query: () => 'floors',
       providesTags: (result) =>
@@ -70,6 +78,7 @@ export const {
   useGetFloorQuery,
   useGetFloorsByIdsQuery,
   useListFloorsQuery,
+  useUpdateFloorMutation,
   useDeleteFloorRoomMutation,
   useDeleteFloorServiceMutation,
   useDeleteFloorGraphPointMutation,
