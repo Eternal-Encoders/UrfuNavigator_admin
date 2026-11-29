@@ -1,8 +1,20 @@
-import { useEffect } from 'react'
-import { useNavigate } from 'react-router'
+import { useEffect, useState } from 'react'
+import { useBlocker, useNavigate } from 'react-router'
 
 import type { FloorPlanSelection } from '@/shared/api'
-import { Button, Card, CardContent } from '@/shared/ui'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  Button,
+  Card,
+  CardContent,
+} from '@/shared/ui'
 import {
   FloorMap,
   resolveSelectedObject,
@@ -49,19 +61,37 @@ export function FloorPage() {
   const { modifiers, isEditableTarget } = useModifierKeys()
   const selectedObject = resolveSelectedObject(editor.draft, editor.selection)
   const pendingRemote = Object.values(editor.pendingRemoteGraph)
-  const canSave = floorEditorIsDirty(
+  const isDirty = floorEditorIsDirty(
     editor.baseline,
     editor.draft,
     pendingRemote.length,
   )
+  const canSave = isDirty
 
   const selectedGraphId =
     editor.selection?.kind === 'graph' ? editor.selection.id : null
   const { deleteObject } = editor
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false)
+
+  const blocker = useBlocker(isDirty)
+
+  useEffect(() => {
+    if (!isDirty) {
+      return
+    }
+
+    function onBeforeUnload(event: BeforeUnloadEvent) {
+      event.preventDefault()
+      event.returnValue = ''
+    }
+
+    window.addEventListener('beforeunload', onBeforeUnload)
+    return () => window.removeEventListener('beforeunload', onBeforeUnload)
+  }, [isDirty])
 
   useEffect(() => {
     function onKeyUp(event: KeyboardEvent) {
-      if (event.key !== 'Delete' && event.key !== 'Backspace') {
+      if (event.key !== 'Delete') {
         return
       }
       if (isEditableTarget(event.target)) {
@@ -72,18 +102,25 @@ export function FloorPage() {
       }
 
       event.preventDefault()
-      deleteObject('graph', selectedGraphId)
+      setDeleteConfirmOpen(true)
     }
 
     window.addEventListener('keyup', onKeyUp)
     return () => window.removeEventListener('keyup', onKeyUp)
-  }, [deleteObject, isEditableTarget, selectedGraphId])
+  }, [isEditableTarget, selectedGraphId])
 
   async function handleSave() {
     const result = await save(editor.baseline, editor.draft, pendingRemote)
-    if (result) {
-      editor.acceptSaved(result.draft, result.idMap)
+    if (!result) {
+      return
     }
+
+    if (result.complete) {
+      editor.acceptSaved(result.draft, result.idMap)
+      return
+    }
+
+    editor.acceptPartialSave(result.draft, result.baseline, result.idMap)
   }
 
   function handleSelect(selection: FloorPlanSelection | null) {
@@ -102,7 +139,7 @@ export function FloorPage() {
 
   if (isContentPending) {
     return (
-      <Card>
+      <Card className="m-4 sm:m-6">
         <CardContent className="py-12 text-center text-muted-foreground">
           Loading floor…
         </CardContent>
@@ -112,7 +149,7 @@ export function FloorPage() {
 
   if (isFloorError || !floor) {
     return (
-      <Card>
+      <Card className="m-4 sm:m-6">
         <CardContent className="py-12 text-center text-muted-foreground">
           Floor not found.
           <div className="mt-4">
@@ -132,7 +169,7 @@ export function FloorPage() {
 
   if (floor.buildingId !== buildingId) {
     return (
-      <Card>
+      <Card className="m-4 sm:m-6">
         <CardContent className="py-12 text-center text-muted-foreground">
           This floor does not belong to the selected building.
           <div className="mt-4">
@@ -148,14 +185,32 @@ export function FloorPage() {
     )
   }
 
-  return (
-    <div className="relative -m-6 flex min-h-0 flex-1 flex-col md:-m-8">
-      {hasLinkedDataError && (
-        <div className="pointer-events-none absolute left-1/2 top-20 z-20 -translate-x-1/2 rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
-          Some floor entities failed to load.
-        </div>
-      )}
+  if (hasLinkedDataError) {
+    return (
+      <Card className="m-4 sm:m-6">
+        <CardContent className="space-y-4 py-12 text-center">
+          <p className="text-muted-foreground">
+            Some floor entities failed to load. Editing is blocked until they load
+            successfully.
+          </p>
+          <div className="flex justify-center gap-2">
+            <Button variant="outline" onClick={() => window.location.reload()}>
+              Retry
+            </Button>
+            <Button
+              variant="outline"
+              onClick={() => navigate(`/buildings/${buildingId}`)}
+            >
+              Back to building
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+    )
+  }
 
+  return (
+    <div className="relative flex min-h-0 flex-1 flex-col">
       <div className="relative min-h-0 flex-1">
         <FloorMap
           draft={editor.draft}
@@ -223,6 +278,74 @@ export function FloorPage() {
           backgroundError={backgroundError}
         />
       </div>
+
+      <AlertDialog
+        open={deleteConfirmOpen}
+        onOpenChange={setDeleteConfirmOpen}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete graph point?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This removes the selected graph point from the local draft. Save to
+              apply the deletion on the server.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              onClick={() => {
+                if (selectedGraphId) {
+                  deleteObject('graph', selectedGraphId)
+                }
+                setDeleteConfirmOpen(false)
+              }}
+            >
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog
+        open={blocker.state === 'blocked'}
+        onOpenChange={(open) => {
+          if (!open && blocker.state === 'blocked') {
+            blocker.reset?.()
+          }
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Unsaved changes</AlertDialogTitle>
+            <AlertDialogDescription>
+              You have unsaved floor edits. Leave anyway and discard them?
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel
+              onClick={() => {
+                if (blocker.state === 'blocked') {
+                  blocker.reset?.()
+                }
+              }}
+            >
+              Stay
+            </AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              onClick={() => {
+                if (blocker.state === 'blocked') {
+                  blocker.proceed?.()
+                }
+              }}
+            >
+              Leave
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   )
 }

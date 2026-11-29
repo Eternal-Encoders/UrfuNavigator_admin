@@ -84,6 +84,19 @@ function remapDraft(draft: FloorEditorDraft, idMap: Map<string, string>): FloorE
   }
 }
 
+function mergeCreatedIntoBaseline<T extends { id: string }>(
+  baseline: T[],
+  remappedDraft: T[],
+  idMap: Map<string, string>,
+): T[] {
+  const createdServerIds = new Set(idMap.values())
+  const baselineIds = new Set(baseline.map((item) => item.id))
+  const created = remappedDraft.filter(
+    (item) => createdServerIds.has(item.id) && !baselineIds.has(item.id),
+  )
+  return [...baseline, ...created]
+}
+
 export function floorDraftsEqual(baseline: FloorEditorDraft, draft: FloorEditorDraft): boolean {
   return (
     baseline.width === draft.width &&
@@ -122,9 +135,25 @@ function remapRemotePoints(
   }))
 }
 
+function errorMessage(error: unknown, step: string): string {
+  if (
+    error &&
+    typeof error === 'object' &&
+    'data' in error &&
+    typeof (error as { data: unknown }).data === 'string' &&
+    (error as { data: string }).data.trim()
+  ) {
+    return `${step}: ${(error as { data: string }).data}`
+  }
+
+  return `${step} failed. Some changes may already be on the server — review before saving again.`
+}
+
 export interface SaveFloorDraftResult {
   draft: FloorEditorDraft
+  baseline: FloorEditorDraft
   idMap: Map<string, string>
+  complete: boolean
 }
 
 export function useSaveFloorDraft(floor: Floor | undefined) {
@@ -150,11 +179,15 @@ export function useSaveFloorDraft(floor: Floor | undefined) {
     setIsSaving(true)
     setError(null)
 
+    const idMap = new Map<string, string>()
+    let step = 'Save floor'
+
     try {
       if (
         floor &&
         (baseline.width !== draft.width || baseline.height !== draft.height)
       ) {
+        step = 'Update floor size'
         await updateFloor({
           ...floor,
           width: draft.width,
@@ -162,8 +195,7 @@ export function useSaveFloorDraft(floor: Floor | undefined) {
         }).unwrap()
       }
 
-      const idMap = new Map<string, string>()
-
+      step = 'Create rooms'
       for (const room of addedItems(baseline.rooms, draft.rooms)) {
         const created = await createFloorRoom({
           floorId,
@@ -171,6 +203,7 @@ export function useSaveFloorDraft(floor: Floor | undefined) {
         }).unwrap()
         idMap.set(room.id, created.id)
       }
+      step = 'Create services'
       for (const service of addedItems(baseline.services, draft.services)) {
         const created = await createFloorService({
           floorId,
@@ -178,6 +211,7 @@ export function useSaveFloorDraft(floor: Floor | undefined) {
         }).unwrap()
         idMap.set(service.id, created.id)
       }
+      step = 'Create graph points'
       for (const point of addedItems(baseline.graph, draft.graph)) {
         const created = await createFloorGraphPoint({
           floorId,
@@ -188,33 +222,63 @@ export function useSaveFloorDraft(floor: Floor | undefined) {
 
       const remapped = remapDraft(draft, idMap)
 
+      step = 'Update rooms'
       for (const room of changedItems(baseline.rooms, remapped.rooms)) {
         await updateRoom(room).unwrap()
       }
+      step = 'Update services'
       for (const service of changedItems(baseline.services, remapped.services)) {
         await updateService(service).unwrap()
       }
+      step = 'Update graph points'
       for (const point of changedItems(baseline.graph, remapped.graph)) {
         await updateGraphPoint(point).unwrap()
       }
+      step = 'Delete rooms'
       for (const roomId of removedIds(baseline.rooms, remapped.rooms)) {
         await deleteFloorRoom({ floorId, childId: roomId }).unwrap()
       }
+      step = 'Delete services'
       for (const serviceId of removedIds(baseline.services, remapped.services)) {
         await deleteFloorService({ floorId, childId: serviceId }).unwrap()
       }
+      step = 'Delete graph points'
       for (const pointId of removedIds(baseline.graph, remapped.graph)) {
         await deleteFloorGraphPoint({ floorId, childId: pointId }).unwrap()
       }
 
+      step = 'Update linked stairs'
       for (const remote of remapRemotePoints(pendingRemoteGraph, idMap)) {
         await updateGraphPoint(withoutOrder(remote)).unwrap()
       }
 
-      return { draft: remapped, idMap }
-    } catch {
-      setError('Could not save the floor.')
-      return null
+      return {
+        draft: remapped,
+        baseline: remapped,
+        idMap,
+        complete: true,
+      }
+    } catch (caught) {
+      setError(errorMessage(caught, step))
+
+      if (idMap.size === 0) {
+        return null
+      }
+
+      const remapped = remapDraft(draft, idMap)
+      const remappedBaseline: FloorEditorDraft = {
+        ...baseline,
+        rooms: mergeCreatedIntoBaseline(baseline.rooms, remapped.rooms, idMap),
+        services: mergeCreatedIntoBaseline(baseline.services, remapped.services, idMap),
+        graph: mergeCreatedIntoBaseline(baseline.graph, remapped.graph, idMap),
+      }
+
+      return {
+        draft: remapped,
+        baseline: remappedBaseline,
+        idMap,
+        complete: false,
+      }
     } finally {
       setIsSaving(false)
     }

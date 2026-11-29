@@ -7,7 +7,7 @@ Admin dashboard for UrfuNavigator. Feature-Sliced Design layers live under `src/
 | `app` | Store, auth listener, router, global CSS |
 | `pages` | Login, building list, building detail, floor editor |
 | `widgets` | Admin shell, floor canvas |
-| `features` | Session: `POST /api/login`, token storage |
+| `features` | Session (`POST /api/login`, token + `expiresAt` storage) and `delete-building` |
 | `entities` | Admin documents and RTK Query endpoints |
 | `shared` | shadcn UI, formatting, RTK base query, floor-plan types |
 

@@ -8,5 +8,6 @@ export {
   formatOptional,
   orderByIds,
 } from './format'
+export { getApiErrorMessage } from './api-error'
 export { isQueryPending } from './rtk'
 export { cn } from './utils'

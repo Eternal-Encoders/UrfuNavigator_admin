@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react'
 import { useNavigate } from 'react-router'
 
 import { useCreateBuildingMutation } from '@/entities/building'
+import { getApiErrorMessage } from '@/shared/lib'
 
 import {
   emptyBuildingCreateDraft,
@@ -9,22 +10,6 @@ import {
   toBuildingCreateBody,
   type BuildingCreateDraft,
 } from './building-create'
-
-function mutationErrorMessage(error: unknown, fallback: string): string {
-  if (!error || typeof error !== 'object') {
-    return fallback
-  }
-
-  if ('data' in error && error.data != null && error.data !== '') {
-    return typeof error.data === 'string' ? error.data : fallback
-  }
-
-  if ('error' in error && typeof error.error === 'string' && error.error) {
-    return error.error
-  }
-
-  return fallback
-}
 
 export function useBuildingCreate() {
   const navigate = useNavigate()
@@ -61,7 +46,7 @@ export function useBuildingCreate() {
       setDraft(null)
       navigate(`/buildings/${created.id}`)
     } catch (error) {
-      setSaveError(mutationErrorMessage(error, 'Could not create the building.'))
+      setSaveError(getApiErrorMessage(error, 'Could not create the building.'))
     }
   }, [canSave, createBuilding, draft, navigate])
 

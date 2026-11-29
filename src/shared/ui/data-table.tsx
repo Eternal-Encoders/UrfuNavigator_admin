@@ -12,6 +12,8 @@ import {
 import { ChevronLeft, ChevronRight, ChevronsUpDown } from 'lucide-react'
 import { useState } from 'react'
 
+import { cn } from '@/shared/lib'
+
 import { Button } from './button'
 import { Input } from './input'
 import {
@@ -22,7 +24,6 @@ import {
   TableHeader,
   TableRow,
 } from './table'
-import { cn } from '@/shared/lib'
 
 interface DataTableProps<TData, TValue> {
   columns: ColumnDef<TData, TValue>[]
@@ -66,7 +67,7 @@ export function DataTable<TData, TValue>({
         />
       )}
 
-      <div className="overflow-hidden rounded-xl border border-border/80 bg-card">
+      <div className="overflow-x-auto rounded-xl border border-border/80 bg-card">
         <Table>
           <TableHeader>
             {table.getHeaderGroups().map((headerGroup) => (
@@ -124,7 +125,7 @@ export function DataTable<TData, TValue>({
         </Table>
       </div>
 
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-2">
         <p className="text-sm text-muted-foreground">
           {table.getFilteredRowModel().rows.length} row(s)
         </p>
@@ -134,21 +135,29 @@ export function DataTable<TData, TValue>({
             size="sm"
             onClick={() => table.previousPage()}
             disabled={!table.getCanPreviousPage()}
+            aria-label="Previous page"
           >
             <ChevronLeft className="size-4" />
-            Previous
+            <span className="hidden sm:inline">Previous</span>
           </Button>
           <span className="text-sm text-muted-foreground">
-            Page {table.getState().pagination.pageIndex + 1} of{' '}
-            {table.getPageCount() || 1}
+            <span className="sm:hidden">
+              {table.getState().pagination.pageIndex + 1}/
+              {table.getPageCount() || 1}
+            </span>
+            <span className="hidden sm:inline">
+              Page {table.getState().pagination.pageIndex + 1} of{' '}
+              {table.getPageCount() || 1}
+            </span>
           </span>
           <Button
             variant="outline"
             size="sm"
             onClick={() => table.nextPage()}
             disabled={!table.getCanNextPage()}
+            aria-label="Next page"
           >
-            Next
+            <span className="hidden sm:inline">Next</span>
             <ChevronRight className="size-4" />
           </Button>
         </div>

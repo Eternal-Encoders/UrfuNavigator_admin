@@ -1,6 +1,10 @@
+import { useEffect, useState } from 'react'
+import { useNavigate } from 'react-router'
+
 import type { GraphPoint } from '@/entities/graph-point'
 import type { Floor } from '@/entities/floor'
 import type { FloorPlanSelection, IColorSchema } from '@/shared/api'
+import { Button, MapBottomSheet } from '@/shared/ui'
 import type {
   FloorEditorDraft,
   GraphDraftPatch,
@@ -95,33 +99,55 @@ export function FloorOverlay({
   onClearBackground,
   backgroundError,
 }: FloorOverlayProps) {
+  const navigate = useNavigate()
+  const [sheetOpen, setSheetOpen] = useState(true)
+  const selectionKey = selectedObject
+    ? `${selectedObject.kind}:${selectedObject.object.id}`
+    : null
+
+  useEffect(() => {
+    if (selectionKey) {
+      setSheetOpen(true)
+    }
+  }, [selectionKey])
+
+  const sheetTitle = selectedObject
+    ? selectedObject.object.displayableName || selectedObject.object.id
+    : floor.displayableName
+  const sheetSubtitle = selectedObject
+    ? 'Selected · swipe down to hide'
+    : 'Layers · swipe down to hide'
+
+  const layerListProps = {
+    buildingId,
+    draft,
+    selection,
+    hidden,
+    floor,
+    onSelect,
+    onToggleHidden,
+    onAddRoom,
+    onAddService,
+    onAddGraphPoint,
+    canSave,
+    isSaving,
+    saveError,
+    onSave,
+    onFloorSize,
+    backgroundImage,
+    onBackgroundFile,
+    onPatchBackground,
+    onClearBackground,
+    backgroundError,
+  } as const
+
   return (
     <div className="pointer-events-none absolute inset-0 z-10">
-      <FloorLayerList
-        buildingId={buildingId}
-        draft={draft}
-        selection={selection}
-        hidden={hidden}
-        floor={floor}
-        onSelect={onSelect}
-        onToggleHidden={onToggleHidden}
-        onAddRoom={onAddRoom}
-        onAddService={onAddService}
-        onAddGraphPoint={onAddGraphPoint}
-        canSave={canSave}
-        isSaving={isSaving}
-        saveError={saveError}
-        onSave={onSave}
-        onFloorSize={onFloorSize}
-        backgroundImage={backgroundImage}
-        onBackgroundFile={onBackgroundFile}
-        onPatchBackground={onPatchBackground}
-        onClearBackground={onClearBackground}
-        backgroundError={backgroundError}
-      />
-
+      {/* Desktop: floating left / right panels */}
+      <FloorLayerList {...layerListProps} layout="floating" />
       {selectedObject && (
         <SelectedObjectPanel
+          key={`desktop-${selectionKey}`}
           selected={selectedObject}
           schemes={schemes}
           draft={draft}
@@ -135,8 +161,72 @@ export function FloorOverlay({
           onUnlinkRemoteGraphPoint={onUnlinkRemoteGraphPoint}
           onLinkRemoteStair={onLinkRemoteStair}
           onDelete={onDelete}
+          layout="floating"
         />
       )}
+
+      {/* Phone: one swipeable bottom sheet — layers or inspector */}
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col justify-end md:hidden">
+        <MapBottomSheet
+          open={sheetOpen}
+          onOpenChange={setSheetOpen}
+          title={sheetTitle}
+          subtitle={sheetSubtitle}
+          trailing={
+            <div className="flex shrink-0 items-center gap-1.5">
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-8"
+                onClick={(event) => {
+                  event.stopPropagation()
+                  navigate(`/buildings/${buildingId}/floors/${floor.id}/gps`)
+                }}
+              >
+                GPS
+              </Button>
+              <Button
+                size="sm"
+                className="h-8"
+                disabled={!canSave || isSaving}
+                onClick={(event) => {
+                  event.stopPropagation()
+                  onSave()
+                }}
+              >
+                {isSaving ? '…' : 'Save'}
+              </Button>
+            </div>
+          }
+        >
+          {selectedObject ? (
+            <SelectedObjectPanel
+              key={`mobile-${selectionKey}`}
+              selected={selectedObject}
+              schemes={schemes}
+              draft={draft}
+              buildingFloorIds={buildingFloorIds}
+              currentFloorId={floor.id}
+              pendingRemoteGraph={pendingRemoteGraph}
+              onPatchRoom={onPatchRoom}
+              onPatchService={onPatchService}
+              onPatchGraphPoint={onPatchGraphPoint}
+              onUnlinkGraphPoint={onUnlinkGraphPoint}
+              onUnlinkRemoteGraphPoint={onUnlinkRemoteGraphPoint}
+              onLinkRemoteStair={onLinkRemoteStair}
+              onDelete={onDelete}
+              layout="embedded"
+              onBackToLayers={() => onSelect(null)}
+            />
+          ) : (
+            <FloorLayerList
+              {...layerListProps}
+              layout="embedded"
+              hideChromeActions
+            />
+          )}
+        </MapBottomSheet>
+      </div>
     </div>
   )
 }

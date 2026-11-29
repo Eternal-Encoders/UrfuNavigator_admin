@@ -33,6 +33,7 @@ export { Input } from './input'
 export { Label } from './label'
 export { InputGroup } from './input-group'
 export { Logo } from './logo'
+export { MapBottomSheet } from './map-bottom-sheet'
 export { Separator } from './separator'
 export { Tabs, TabsContent, TabsList, TabsTrigger } from './tabs'
 export {

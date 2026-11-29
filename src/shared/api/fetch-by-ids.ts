@@ -7,6 +7,10 @@ import type {
 type IdQueryResult = QueryReturnValue<unknown, FetchBaseQueryError, {}>
 type IdQuery = (arg: string | FetchArgs) => IdQueryResult | PromiseLike<IdQueryResult>
 
+function isNotFound(error: FetchBaseQueryError): boolean {
+  return error.status === 404
+}
+
 export async function fetchDocumentsByIds<T>(
   ids: string[],
   resourcePath: string,
@@ -17,15 +21,23 @@ export async function fetchDocumentsByIds<T>(
   }
 
   const responses = await Promise.all(
-    ids.map((id) => baseQuery({ url: `${resourcePath}/${id}` })),
+    ids.map(async (id) => {
+      const response = await baseQuery({ url: `${resourcePath}/${id}` })
+      return { id, response }
+    }),
   )
 
-  const failed = responses.find((response) => response.error)
-  if (failed?.error) {
-    return { error: failed.error }
+  const data: T[] = []
+  for (const { response } of responses) {
+    if (response.error) {
+      if (isNotFound(response.error)) {
+        continue
+      }
+      return { error: response.error }
+    }
+
+    data.push(response.data as T)
   }
 
-  return {
-    data: responses.map((response) => response.data as T),
-  }
+  return { data }
 }

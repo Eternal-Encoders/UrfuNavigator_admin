@@ -39,7 +39,8 @@ export function MapClickLayer({
     if (origin) {
       const dx = pointer.x - origin.x
       const dy = pointer.y - origin.y
-      if (dx * dx + dy * dy > 9) {
+      // ~10px movement counts as a pan, not a tap (finger jitter on phones).
+      if (dx * dx + dy * dy > 100) {
         return
       }
     }

@@ -2,6 +2,7 @@ import { Lock, User } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 
 import { useLoginMutation } from '@/features/auth'
+import { getApiErrorMessage } from '@/shared/lib'
 import { Button, Card, CardContent, CardHeader, CardTitle, InputGroup, Logo } from '@/shared/ui'
 
 export function LoginPage() {
@@ -14,12 +15,9 @@ export function LoginPage() {
     await loginRequest({ login, password })
   }
 
-  const errorMessage =
-    error && 'data' in error && error.data
-      ? String(error.data)
-      : error && 'error' in error
-        ? error.error
-        : null
+  const errorMessage = error
+    ? getApiErrorMessage(error, 'Could not sign in. Check login and password.')
+    : null
 
   return (
     <div className="flex min-h-svh flex-col items-center justify-center bg-background p-6">

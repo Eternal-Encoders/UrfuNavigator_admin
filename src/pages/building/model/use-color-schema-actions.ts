@@ -5,6 +5,7 @@ import {
   useDeleteBuildingColorSchemaMutation,
 } from '@/entities/building'
 import { useUpdateColorSchemaMutation, type ColorSchema } from '@/entities/color-schema'
+import { getApiErrorMessage } from '@/shared/lib'
 
 import {
   colorSchemaToDraft,
@@ -18,22 +19,6 @@ type EditorState = {
   mode: 'create' | 'edit'
   schema: ColorSchema | null
   draft: ColorSchemaDraft
-}
-
-function mutationErrorMessage(error: unknown, fallback: string): string {
-  if (!error || typeof error !== 'object') {
-    return fallback
-  }
-
-  if ('data' in error && error.data != null && error.data !== '') {
-    return typeof error.data === 'string' ? error.data : fallback
-  }
-
-  if ('error' in error && typeof error.error === 'string' && error.error) {
-    return error.error
-  }
-
-  return fallback
 }
 
 export function useColorSchemaActions(buildingId: string) {
@@ -90,7 +75,7 @@ export function useColorSchemaActions(buildingId: string) {
 
       setEditor(null)
     } catch (error) {
-      setSaveError(mutationErrorMessage(error, 'Could not save the color schema.'))
+      setSaveError(getApiErrorMessage(error, 'Could not save the color schema.'))
     }
   }, [buildingId, createSchema, editor, updateSchema])
 
@@ -119,7 +104,7 @@ export function useColorSchemaActions(buildingId: string) {
       await deleteSchema({ buildingId, schemaId: pendingDelete.id }).unwrap()
       setPendingDelete(null)
     } catch (error) {
-      setDeleteError(mutationErrorMessage(error, 'Could not delete the color schema.'))
+      setDeleteError(getApiErrorMessage(error, 'Could not delete the color schema.'))
     }
   }, [buildingId, deleteSchema, pendingDelete])
 

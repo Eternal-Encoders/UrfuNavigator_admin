@@ -1,7 +1,7 @@
 import type { ColumnDef } from '@tanstack/react-table'
 import { ChevronRight, MapPinned, Pencil, Trash2 } from 'lucide-react'
 
-import { formatDateTime, formatOptional } from '@/shared/lib'
+import { formatOptional } from '@/shared/lib'
 import { Button } from '@/shared/ui'
 
 import type { OrderedFloor } from '../model/types'
@@ -25,13 +25,6 @@ export function createBuildingFloorColumns(actions: {
       ),
     },
     {
-      accessorKey: 'id',
-      header: 'ID',
-      cell: ({ row }) => (
-        <span className="font-mono text-xs text-muted-foreground">{row.getValue('id')}</span>
-      ),
-    },
-    {
       accessorKey: 'displayableName',
       header: 'Name',
       cell: ({ row }) => (
@@ -45,28 +38,18 @@ export function createBuildingFloorColumns(actions: {
       ),
     },
     {
-      accessorKey: 'buildingId',
-      header: 'Building ID',
-      cell: ({ row }) => (
-        <span className="font-mono text-xs text-muted-foreground">
-          {row.getValue('buildingId')}
-        </span>
-      ),
-    },
-    {
       accessorKey: 'elevation',
       header: 'Elevation',
       cell: ({ row }) => formatOptional(row.getValue('elevation')),
     },
     {
-      accessorKey: 'width',
-      header: 'Width',
-      cell: ({ row }) => formatOptional(row.getValue('width')),
-    },
-    {
-      accessorKey: 'height',
-      header: 'Height',
-      cell: ({ row }) => formatOptional(row.getValue('height')),
+      id: 'size',
+      header: 'Size',
+      cell: ({ row }) => (
+        <span className="text-muted-foreground">
+          {formatOptional(row.original.width)} × {formatOptional(row.original.height)}
+        </span>
+      ),
     },
     {
       id: 'rooms',
@@ -80,52 +63,15 @@ export function createBuildingFloorColumns(actions: {
     },
     {
       id: 'graph',
-      header: 'Graph points',
+      header: 'Graph',
       accessorFn: (row) => formatArrayCount(row.graph),
     },
     {
       id: 'gpsAltitude',
-      header: 'GPS altitude',
-      accessorFn: (row) => row.gps?.altitude,
+      header: 'GPS',
       cell: ({ row }) => (
         <span className="text-muted-foreground">
           {row.original.gps ? `${formatOptional(row.original.gps.altitude)} m` : '—'}
-        </span>
-      ),
-    },
-    {
-      accessorKey: 'author',
-      header: 'Author',
-      cell: ({ row }) => (
-        <span className="font-mono text-xs text-muted-foreground">
-          {formatOptional(row.getValue('author'))}
-        </span>
-      ),
-    },
-    {
-      accessorKey: 'lastUpdatedBy',
-      header: 'Updated by',
-      cell: ({ row }) => (
-        <span className="font-mono text-xs text-muted-foreground">
-          {formatOptional(row.getValue('lastUpdatedBy'))}
-        </span>
-      ),
-    },
-    {
-      accessorKey: 'createdAt',
-      header: 'Created',
-      cell: ({ row }) => (
-        <span className="text-muted-foreground">
-          {formatDateTime(row.getValue('createdAt'))}
-        </span>
-      ),
-    },
-    {
-      accessorKey: 'updatedAt',
-      header: 'Updated',
-      cell: ({ row }) => (
-        <span className="text-muted-foreground">
-          {formatDateTime(row.getValue('updatedAt'))}
         </span>
       ),
     },

@@ -1,9 +1,19 @@
-import { ArrowLeft, Eye, EyeOff, ImagePlus, Plus, Trash2 } from 'lucide-react'
-import { useRef, useState } from 'react'
+import {
+  ArrowLeft,
+  ChevronDown,
+  ChevronRight,
+  Eye,
+  EyeOff,
+  ImagePlus,
+  Plus,
+  Trash2,
+} from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 
 import type { Floor } from '@/entities/floor'
 import type { FloorPlanSelection } from '@/shared/api'
+import { cn } from '@/shared/lib'
 import { Button, Input } from '@/shared/ui'
 import {
   isHiddenFloorObject,
@@ -49,6 +59,13 @@ interface FloorLayerListProps {
   }) => void
   onClearBackground: () => void
   backgroundError: string | null
+  /**
+   * `floating` — desktop absolute panel (default).
+   * `embedded` — content only, for mobile bottom sheet.
+   */
+  layout?: 'floating' | 'embedded'
+  /** Hide Save/GPS in the body when the parent sheet already shows them. */
+  hideChromeActions?: boolean
 }
 
 function FloorSizeField({
@@ -131,6 +148,14 @@ const groups = [
   { kind: 'graph', title: 'Graph points', addLabel: 'Add graph point' },
 ] as const
 
+type LayerGroupKind = (typeof groups)[number]['kind']
+
+const defaultOpenGroups: Record<LayerGroupKind, boolean> = {
+  room: true,
+  service: true,
+  graph: true,
+}
+
 export function FloorLayerList({
   buildingId,
   draft,
@@ -152,46 +177,95 @@ export function FloorLayerList({
   onPatchBackground,
   onClearBackground,
   backgroundError,
+  layout = 'floating',
+  hideChromeActions = false,
 }: FloorLayerListProps) {
   const navigate = useNavigate()
   const fileInputRef = useRef<HTMLInputElement | null>(null)
+  const [openGroups, setOpenGroups] =
+    useState<Record<LayerGroupKind, boolean>>(defaultOpenGroups)
   const objects = {
     room: draft.rooms,
     service: draft.services,
     graph: draft.graph,
   }
+  const embedded = layout === 'embedded'
+
+  useEffect(() => {
+    if (!selection) {
+      return
+    }
+
+    setOpenGroups((current) =>
+      current[selection.kind] ? current : { ...current, [selection.kind]: true },
+    )
+  }, [selection])
+
+  function toggleGroup(kind: LayerGroupKind) {
+    setOpenGroups((current) => ({ ...current, [kind]: !current[kind] }))
+  }
 
   return (
-    <div className="pointer-events-auto absolute left-4 top-4 flex max-h-[calc(100%-2rem)] w-full max-w-sm flex-col overflow-hidden rounded-lg border border-border/80 bg-card/90 shadow-sm backdrop-blur-sm">
+    <div
+      className={cn(
+        'flex flex-col overflow-hidden',
+        embedded
+          ? 'block'
+          : 'pointer-events-auto absolute left-4 top-4 hidden max-h-[calc(100%-2rem)] w-full max-w-sm rounded-lg border border-border/80 bg-card/90 shadow-sm backdrop-blur-sm md:flex',
+      )}
+    >
       <div className="space-y-3 border-b border-border p-4">
-        <Button
-          variant="ghost"
-          size="sm"
-          className="-ml-2"
-          onClick={() => navigate(`/buildings/${buildingId}`)}
-        >
-          <ArrowLeft className="size-4" />
-          Back to building
-        </Button>
+        {!embedded && (
+          <Button
+            variant="ghost"
+            size="sm"
+            className="-ml-2"
+            onClick={() => navigate(`/buildings/${buildingId}`)}
+          >
+            <ArrowLeft className="size-4" />
+            Back to building
+          </Button>
+        )}
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0 space-y-1">
-            <h2 className="truncate text-base font-semibold">{floor.displayableName}</h2>
-            <p className="truncate font-mono text-xs text-muted-foreground">{floor.id}</p>
+            {!embedded && (
+              <>
+                <h2 className="truncate text-base font-semibold">
+                  {floor.displayableName}
+                </h2>
+                <p className="truncate font-mono text-xs text-muted-foreground">
+                  {floor.id}
+                </p>
+              </>
+            )}
+            {embedded && (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="-ml-2"
+                onClick={() => navigate(`/buildings/${buildingId}`)}
+              >
+                <ArrowLeft className="size-4" />
+                Back to building
+              </Button>
+            )}
           </div>
-          <div className="flex shrink-0 gap-2">
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() =>
-                navigate(`/buildings/${buildingId}/floors/${floor.id}/gps`)
-              }
-            >
-              GPS
-            </Button>
-            <Button size="sm" disabled={!canSave || isSaving} onClick={onSave}>
-              {isSaving ? 'Saving…' : 'Save'}
-            </Button>
-          </div>
+          {!hideChromeActions && (
+            <div className="flex shrink-0 gap-2">
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() =>
+                  navigate(`/buildings/${buildingId}/floors/${floor.id}/gps`)
+                }
+              >
+                GPS
+              </Button>
+              <Button size="sm" disabled={!canSave || isSaving} onClick={onSave}>
+                {isSaving ? 'Saving…' : 'Save'}
+              </Button>
+            </div>
+          )}
         </div>
         <div className="grid grid-cols-2 gap-2">
           <FloorSizeField
@@ -295,9 +369,15 @@ export function FloorLayerList({
         {saveError && <p className="text-sm text-destructive">{saveError}</p>}
       </div>
 
-      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
+      <div
+        className={cn(
+          'space-y-4 p-4',
+          !embedded && 'min-h-0 flex-1 overflow-y-auto',
+        )}
+      >
         {groups.map((group) => {
           const items = objects[group.kind]
+          const isOpen = openGroups[group.kind]
           const onAdd =
             group.kind === 'room'
               ? onAddRoom
@@ -306,10 +386,25 @@ export function FloorLayerList({
                 : onAddGraphPoint
           return (
             <section key={group.kind} className="space-y-1">
-              <div className="flex items-center justify-between gap-2">
-                <h3 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                  {group.title}
-                </h3>
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  className="flex min-w-0 flex-1 items-center gap-1.5 rounded-md px-1 py-1 text-left hover:bg-muted/60"
+                  aria-expanded={isOpen}
+                  onClick={() => toggleGroup(group.kind)}
+                >
+                  {isOpen ? (
+                    <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" />
+                  ) : (
+                    <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" />
+                  )}
+                  <h3 className="truncate text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                    {group.title}
+                  </h3>
+                  <span className="font-mono text-xs text-muted-foreground">
+                    {items.length}
+                  </span>
+                </button>
                 <Button
                   type="button"
                   variant="ghost"
@@ -320,44 +415,56 @@ export function FloorLayerList({
                   <Plus />
                 </Button>
               </div>
-              {items.length === 0 ? (
-                <p className="px-2 py-1 text-sm text-muted-foreground">None</p>
-              ) : (
-                items.map((item) => {
-                  const selected =
-                    selection?.kind === group.kind && selection.id === item.id
-                  const itemHidden = isHiddenFloorObject(hidden, group.kind, item.id)
-                  return (
-                    <div
-                      key={item.id}
-                      className={
-                        selected
-                          ? 'flex items-center gap-1 rounded-md bg-muted'
-                          : 'flex items-center gap-1 rounded-md'
-                      }
-                    >
-                      <button
-                        type="button"
-                        className="min-w-0 flex-1 truncate px-2 py-1.5 text-left text-sm"
-                        onClick={() => onSelect({ kind: group.kind, id: item.id })}
+              {isOpen ? (
+                items.length === 0 ? (
+                  <p className="px-2 py-1 text-sm text-muted-foreground">None</p>
+                ) : (
+                  items.map((item) => {
+                    const selected =
+                      selection?.kind === group.kind && selection.id === item.id
+                    const itemHidden = isHiddenFloorObject(
+                      hidden,
+                      group.kind,
+                      item.id,
+                    )
+                    return (
+                      <div
+                        key={item.id}
+                        className={
+                          selected
+                            ? 'flex items-center gap-1 rounded-md bg-muted'
+                            : 'flex items-center gap-1 rounded-md'
+                        }
                       >
-                        <span className={itemHidden ? 'text-muted-foreground' : undefined}>
-                          {item.displayableName || item.id}
-                        </span>
-                      </button>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon-sm"
-                        aria-label={itemHidden ? 'Show object' : 'Hide object'}
-                        onClick={() => onToggleHidden(group.kind, item.id)}
-                      >
-                        {itemHidden ? <EyeOff /> : <Eye />}
-                      </Button>
-                    </div>
-                  )
-                })
-              )}
+                        <button
+                          type="button"
+                          className="min-w-0 flex-1 truncate px-2 py-1.5 text-left text-sm"
+                          onClick={() =>
+                            onSelect({ kind: group.kind, id: item.id })
+                          }
+                        >
+                          <span
+                            className={
+                              itemHidden ? 'text-muted-foreground' : undefined
+                            }
+                          >
+                            {item.displayableName || item.id}
+                          </span>
+                        </button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-sm"
+                          aria-label={itemHidden ? 'Show object' : 'Hide object'}
+                          onClick={() => onToggleHidden(group.kind, item.id)}
+                        >
+                          {itemHidden ? <EyeOff /> : <Eye />}
+                        </Button>
+                      </div>
+                    )
+                  })
+                )
+              ) : null}
             </section>
           )
         })}

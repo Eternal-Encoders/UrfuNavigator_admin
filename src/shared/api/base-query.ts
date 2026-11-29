@@ -39,6 +39,7 @@ export const baseQueryWithAuth: BaseQueryFn<
   const result = await rawBaseQuery(args, api, extraOptions)
 
   if (result.error?.status === 401) {
+    // String action avoids shared → features import cycle; matches authSlice.name.
     api.dispatch({ type: 'auth/logout' })
   }
 

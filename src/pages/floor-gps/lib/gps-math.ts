@@ -7,7 +7,8 @@ const INTERPOLATION_RATE = 0.8
 export interface GpsFix {
   latitude: number
   longitude: number
-  altitude: number
+  altitude: number | null
+  accuracy?: number | null
 }
 
 interface EcefPoint {
@@ -27,12 +28,13 @@ function flattenSpherical(point: GpsFix): EcefPoint {
   const e2 =
     (EQUATORIAL_RADIUS ** 2 - POLAR_RADIUS ** 2) / EQUATORIAL_RADIUS ** 2
   const nB = EQUATORIAL_RADIUS / Math.sqrt(1 - e2 * Math.sin(latRad) ** 2)
+  const altitude = point.altitude ?? 0
 
   return {
-    x: (nB + point.altitude) * Math.cos(latRad) * Math.cos(longRad),
-    y: (nB + point.altitude) * Math.cos(latRad) * Math.sin(longRad),
+    x: (nB + altitude) * Math.cos(latRad) * Math.cos(longRad),
+    y: (nB + altitude) * Math.cos(latRad) * Math.sin(longRad),
     z:
-      ((POLAR_RADIUS ** 2 / EQUATORIAL_RADIUS ** 2) * nB + point.altitude) *
+      ((POLAR_RADIUS ** 2 / EQUATORIAL_RADIUS ** 2) * nB + altitude) *
       Math.sin(latRad),
   }
 }

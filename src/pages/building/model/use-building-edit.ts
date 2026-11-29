@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react'
 
 import { useUpdateBuildingMutation, type Building } from '@/entities/building'
+import { getApiErrorMessage } from '@/shared/lib'
 
 import {
   buildingToEditDraft,
@@ -8,22 +9,6 @@ import {
   toBuildingUpdate,
   type BuildingEditDraft,
 } from './building-edit'
-
-function mutationErrorMessage(error: unknown, fallback: string): string {
-  if (!error || typeof error !== 'object') {
-    return fallback
-  }
-
-  if ('data' in error && error.data != null && error.data !== '') {
-    return typeof error.data === 'string' ? error.data : fallback
-  }
-
-  if ('error' in error && typeof error.error === 'string' && error.error) {
-    return error.error
-  }
-
-  return fallback
-}
 
 export function useBuildingEdit(building: Building | undefined) {
   const [draft, setDraft] = useState<BuildingEditDraft | null>(null)
@@ -62,7 +47,7 @@ export function useBuildingEdit(building: Building | undefined) {
       await updateBuilding(toBuildingUpdate(building, draft)).unwrap()
       setDraft(null)
     } catch (error) {
-      setSaveError(mutationErrorMessage(error, 'Could not save the building.'))
+      setSaveError(getApiErrorMessage(error, 'Could not save the building.'))
     }
   }, [building, canSave, draft, updateBuilding])
 

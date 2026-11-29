@@ -15,7 +15,7 @@ interface ModelPanelProps {
   onRemoveForce: (index: number) => void
   onSelectForce: (index: number | null) => void
   onSave: () => void
-  onClear: () => void
+  onRequestClear: () => void
 }
 
 function LinearFields({
@@ -60,7 +60,7 @@ export function ModelPanel({
   onRemoveForce,
   onSelectForce,
   onSave,
-  onClear,
+  onRequestClear,
 }: ModelPanelProps) {
   const selectedForce =
     selectedForceIndex != null ? draft.forces[selectedForceIndex] : null
@@ -75,7 +75,7 @@ export function ModelPanel({
           size="sm"
           variant="destructive"
           disabled={!hasExistingGps || saving}
-          onClick={onClear}
+          onClick={onRequestClear}
         >
           Clear GPS
         </Button>
@@ -107,7 +107,7 @@ export function ModelPanel({
           StabilForces ({draft.forces.length})
         </p>
         <p className="text-xs text-muted-foreground">
-          Click the map to add a force. Select an arrow to edit its vector.
+          Tap or click the map to add a force. Select an arrow to edit its vector.
         </p>
         {draft.forces.length === 0 ? (
           <p className="text-sm text-muted-foreground">No stabil forces yet.</p>

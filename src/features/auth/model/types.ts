@@ -20,7 +20,21 @@ export interface LoginResponse {
 export interface AuthState {
   token: string | null
   tokenType: string
+  expiresAt: string | null
   user: AuthUser | null
 }
 
 export const AUTH_STORAGE_KEY = 'urfunavigator_admin_auth'
+
+export function isAuthExpired(expiresAt: string | null | undefined): boolean {
+  if (!expiresAt) {
+    return false
+  }
+
+  const expiresMs = Date.parse(expiresAt)
+  if (!Number.isFinite(expiresMs)) {
+    return false
+  }
+
+  return expiresMs <= Date.now()
+}

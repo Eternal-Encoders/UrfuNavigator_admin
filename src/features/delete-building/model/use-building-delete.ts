@@ -1,24 +1,9 @@
 import { useCallback, useState } from 'react'
 
 import { useDeleteBuildingMutation, type Building } from '@/entities/building'
+import { getApiErrorMessage } from '@/shared/lib'
 
-function mutationErrorMessage(error: unknown, fallback: string): string {
-  if (!error || typeof error !== 'object') {
-    return fallback
-  }
-
-  if ('data' in error && error.data != null && error.data !== '') {
-    return typeof error.data === 'string' ? error.data : fallback
-  }
-
-  if ('error' in error && typeof error.error === 'string' && error.error) {
-    return error.error
-  }
-
-  return fallback
-}
-
-export function useBuildingDelete() {
+export function useBuildingDelete(onDeleted?: () => void) {
   const [pendingDelete, setPendingDelete] = useState<Building | null>(null)
   const [deleteError, setDeleteError] = useState<string | null>(null)
   const [deleteBuilding, deleteState] = useDeleteBuildingMutation()
@@ -48,10 +33,11 @@ export function useBuildingDelete() {
     try {
       await deleteBuilding(pendingDelete.id).unwrap()
       setPendingDelete(null)
+      onDeleted?.()
     } catch (error) {
-      setDeleteError(mutationErrorMessage(error, 'Could not delete the building.'))
+      setDeleteError(getApiErrorMessage(error, 'Could not delete the building.'))
     }
-  }, [deleteBuilding, pendingDelete])
+  }, [deleteBuilding, onDeleted, pendingDelete])
 
   return {
     pendingDelete,

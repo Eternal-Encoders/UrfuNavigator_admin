@@ -7,22 +7,7 @@ import {
   type Building,
 } from '@/entities/building'
 import { useUpdateFloorMutation, type Floor, type FloorGps } from '@/entities/floor'
-
-function mutationErrorMessage(error: unknown, fallback: string): string {
-  if (!error || typeof error !== 'object') {
-    return fallback
-  }
-
-  if ('data' in error && error.data != null && error.data !== '') {
-    return typeof error.data === 'string' ? error.data : fallback
-  }
-
-  if ('error' in error && typeof error.error === 'string' && error.error) {
-    return error.error
-  }
-
-  return fallback
-}
+import { getApiErrorMessage } from '@/shared/lib'
 
 export function useFloorGpsSave(building: Building | undefined, floor: Floor | undefined) {
   const [updateFloor, floorState] = useUpdateFloorMutation()
@@ -53,7 +38,7 @@ export function useFloorGpsSave(building: Building | undefined, floor: Floor | u
 
         return true
       } catch (caught) {
-        setError(mutationErrorMessage(caught, 'Failed to save floor GPS.'))
+        setError(getApiErrorMessage(caught, 'Failed to save floor GPS.'))
         return false
       }
     },
@@ -78,7 +63,7 @@ export function useFloorGpsSave(building: Building | undefined, floor: Floor | u
 
       return true
     } catch (caught) {
-      setError(mutationErrorMessage(caught, 'Failed to clear floor GPS.'))
+      setError(getApiErrorMessage(caught, 'Failed to clear floor GPS.'))
       return false
     }
   }, [building, floor, updateBuilding, updateFloor])

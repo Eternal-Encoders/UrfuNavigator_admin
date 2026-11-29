@@ -3,6 +3,7 @@ import { useMemo } from 'react'
 import { useNavigate } from 'react-router'
 
 import { useListBuildingsQuery } from '@/entities/building'
+import { DeleteBuildingDialog, useBuildingDelete } from '@/features/delete-building'
 import { isQueryPending } from '@/shared/lib'
 import {
   Button,
@@ -16,10 +17,8 @@ import {
 } from '@/shared/ui'
 
 import { useBuildingCreate } from '../model/use-building-create'
-import { useBuildingDelete } from '../model/use-building-delete'
 import { BuildingCreateDialog } from './building-create-dialog'
 import { createBuildingColumns } from './columns'
-import { DeleteBuildingDialog } from './delete-building-dialog'
 
 export function BuildingsPage() {
   const navigate = useNavigate()

@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react'
+import { ArrowLeft } from 'lucide-react'
 
 import type { GraphPoint } from '@/entities/graph-point'
 import type { Room } from '@/entities/room'
 import type { Service } from '@/entities/service'
 import type { AuditDocument, GraphPointType, IColorSchema } from '@/shared/api'
 import { graphPointTypes } from '@/shared/api'
-import { formatDateTime, formatOptional } from '@/shared/lib'
+import { cn, formatDateTime, formatOptional } from '@/shared/lib'
 import { Button, DetailField } from '@/shared/ui'
 import type {
   FloorEditorDraft,
@@ -33,6 +34,8 @@ interface SelectedObjectPanelProps {
   onUnlinkRemoteGraphPoint: (localId: string, remote: GraphPoint) => void
   onLinkRemoteStair: (localId: string, remote: GraphPoint) => void
   onDelete: (kind: SelectedFloorObject['kind'], id: string) => void
+  layout?: 'floating' | 'embedded'
+  onBackToLayers?: () => void
 }
 
 const kindLabels: Record<SelectedFloorObject['kind'], string> = {
@@ -386,20 +389,33 @@ export function SelectedObjectPanel({
   onUnlinkRemoteGraphPoint,
   onLinkRemoteStair,
   onDelete,
+  layout = 'floating',
+  onBackToLayers,
 }: SelectedObjectPanelProps) {
   const [confirmingDelete, setConfirmingDelete] = useState(false)
-  const [confirmTarget, setConfirmTarget] = useState(
-    `${selected.kind}:${selected.object.id}`,
-  )
-  const target = `${selected.kind}:${selected.object.id}`
-  if (target !== confirmTarget) {
-    setConfirmTarget(target)
-    setConfirmingDelete(false)
-  }
+  const embedded = layout === 'embedded'
 
   return (
-    <div className="pointer-events-auto absolute right-4 top-4 max-h-[calc(100%-2rem)] w-full max-w-sm overflow-y-auto rounded-lg border border-border/80 bg-card/90 p-4 shadow-sm backdrop-blur-sm">
+    <div
+      className={cn(
+        'overflow-y-auto',
+        embedded
+          ? 'p-4'
+          : 'pointer-events-auto absolute right-4 top-4 hidden max-h-[calc(100%-2rem)] w-full max-w-sm rounded-lg border border-border/80 bg-card/90 p-4 shadow-sm backdrop-blur-sm md:block',
+      )}
+    >
       <div className="space-y-1 border-b border-border pb-3">
+        {onBackToLayers && (
+          <Button
+            variant="ghost"
+            size="sm"
+            className="-ml-2 mb-1"
+            onClick={onBackToLayers}
+          >
+            <ArrowLeft className="size-4" />
+            Layers
+          </Button>
+        )}
         <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
           {kindLabels[selected.kind]}
         </p>

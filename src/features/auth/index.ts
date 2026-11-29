@@ -10,4 +10,10 @@ export {
   setCredentials,
   setUser,
 } from './model/auth-slice'
-export type { AuthState, AuthUser, LoginCredentials, LoginResponse } from './model/types'
+export {
+  isAuthExpired,
+  type AuthState,
+  type AuthUser,
+  type LoginCredentials,
+  type LoginResponse,
+} from './model/types'

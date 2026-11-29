@@ -7,6 +7,7 @@ import {
   type Building,
 } from '@/entities/building'
 import { useUpdateFloorMutation, type Floor } from '@/entities/floor'
+import { getApiErrorMessage } from '@/shared/lib'
 
 import {
   buildingAfterFloorEdit,
@@ -29,22 +30,6 @@ type EditorState =
       floor: Floor
       draft: FloorEditDraft
     }
-
-function mutationErrorMessage(error: unknown, fallback: string): string {
-  if (!error || typeof error !== 'object') {
-    return fallback
-  }
-
-  if ('data' in error && error.data != null && error.data !== '') {
-    return typeof error.data === 'string' ? error.data : fallback
-  }
-
-  if ('error' in error && typeof error.error === 'string' && error.error) {
-    return error.error
-  }
-
-  return fallback
-}
 
 function sameIds(left: string[], right: string[]): boolean {
   return left.length === right.length && left.every((id, index) => id === right[index])
@@ -130,7 +115,7 @@ export function useFloorEdit(building: Building | undefined, floors: Floor[]) {
       setEditor(null)
     } catch (error) {
       setSaveError(
-        mutationErrorMessage(
+        getApiErrorMessage(
           error,
           editor.mode === 'create'
             ? 'Could not create the floor.'
@@ -176,7 +161,7 @@ export function useFloorEdit(building: Building | undefined, floors: Floor[]) {
       }).unwrap()
       setPendingDelete(null)
     } catch (error) {
-      setDeleteError(mutationErrorMessage(error, 'Could not delete the floor.'))
+      setDeleteError(getApiErrorMessage(error, 'Could not delete the floor.'))
     }
   }, [building, deleteFloor, pendingDelete])
 

@@ -247,14 +247,7 @@ export function useFloorEditor(source: FloorEditorSource) {
     setBaseline(saved)
   }
 
-  function acceptSaved(saved: FloorEditorDraft, idMap?: Map<string, string>) {
-    setDraft(saved)
-    setBaseline(saved)
-    setPendingRemoteGraph({})
-    if (!idMap || idMap.size === 0) {
-      return
-    }
-
+  function remapSelectionAndHidden(idMap: Map<string, string>) {
     setSelection((current) => {
       if (!current) {
         return current
@@ -269,6 +262,30 @@ export function useFloorEditor(source: FloorEditorSource) {
         return nextId ? { ...item, id: nextId } : item
       }),
     )
+  }
+
+  function acceptSaved(saved: FloorEditorDraft, idMap?: Map<string, string>) {
+    setDraft(saved)
+    setBaseline(saved)
+    setPendingRemoteGraph({})
+    if (!idMap || idMap.size === 0) {
+      return
+    }
+
+    remapSelectionAndHidden(idMap)
+  }
+
+  /** Apply server ids after a partial save so retry does not duplicate creates. */
+  function acceptPartialSave(
+    nextDraft: FloorEditorDraft,
+    nextBaseline: FloorEditorDraft,
+    idMap: Map<string, string>,
+  ) {
+    setDraft(nextDraft)
+    setBaseline(nextBaseline)
+    if (idMap.size > 0) {
+      remapSelectionAndHidden(idMap)
+    }
   }
 
   function toggleHidden(kind: HiddenFloorObject['kind'], id: string) {
@@ -303,6 +320,7 @@ export function useFloorEditor(source: FloorEditorSource) {
     linkRemoteStair,
     deleteObject,
     acceptSaved,
+    acceptPartialSave,
     toggleHidden,
   }
 }
